@@ -27,7 +27,7 @@ Actions CI, and locally only when Docker is available.
 - [x] A3. Actuator health/readiness endpoints + a first `@SpringBootTest`; `integration` test tag wired into Gradle (`./gradlew test` = unit only, `./gradlew integrationTest` = Docker tests); add `integrationTest` to `ci.yml` (2026-11-28)
 
 ## B. Core domain (`core` module)
-- [ ] B1. `tide.yaml` data classes + Jackson YAML parsing + sample fixtures for the three example services
+- [x] B1. `tide.yaml` data classes + Jackson YAML parsing + sample fixtures for the three example services (2026-11-29)
 - [ ] B2. `tide.yaml` validation (Bean Validation) with field-path error messages + tests
 - [ ] B3. Namespace naming rules: format, length, reserved names, auto-name from user/service/tag, `-2` suffixing + tests
 - [ ] B4. Value templating (`{{ postgres.url }}`, `{{ services.x.url }}`, `{{ services.x.internalUrl }}`) + tests

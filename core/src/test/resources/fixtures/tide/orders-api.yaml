@@ -1,0 +1,32 @@
+service: orders-api
+image: <acct>.dkr.ecr.ap-south-1.amazonaws.com/orders-api
+github:
+  repo: acme/orders-api
+  workflow: build.yml
+build:
+  timeout: 30m
+defaultTag: main
+port: 8080
+health: /healthz
+expose: true
+resources: { cpu: 250m, memory: 512Mi }
+
+requires:
+  services: [payments-api]
+  postgres:
+    database: orders
+    data: seed
+    migrate: ["./bin/migrate", "up"]
+    seed: seed/orders.sql
+  kafka:
+    topics: [order-created, order-paid]
+  redis: {}
+
+env:
+  DATABASE_URL: "{{ postgres.url }}"
+  KAFKA_BROKERS: "{{ kafka.brokers }}"
+  REDIS_URL: "{{ redis.url }}"
+  PAYMENTS_URL: "{{ services.payments-api.internalUrl }}"
+
+notify:
+  channel: "#orders-team"
