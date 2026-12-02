@@ -1,0 +1,15 @@
+service: web
+image: <acct>.dkr.ecr.ap-south-1.amazonaws.com/web
+github:
+  repo: acme/web
+  workflow: build.yml
+port: 80
+health: /
+expose: true
+resources: { cpu: 100m, memory: 128Mi }
+
+requires:
+  services: [orders-api]
+
+env:
+  API_URL: "{{ services.orders-api.url }}"
