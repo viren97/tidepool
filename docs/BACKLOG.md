@@ -30,7 +30,7 @@ Actions CI, and locally only when Docker is available.
 - [x] B1. `tide.yaml` data classes + Jackson YAML parsing + sample fixtures for the three example services (2026-11-29)
 - [x] B2. `tide.yaml` validation (Bean Validation) with field-path error messages + tests (2026-11-29)
 - [x] B3. Namespace naming rules: format, length, reserved names, auto-name from user/service/tag, `-2` suffixing + tests (2026-12-02)
-- [ ] B4. Value templating (`{{ postgres.url }}`, `{{ services.x.url }}`, `{{ services.x.internalUrl }}`) + tests
+- [x] B4. Value templating (`{{ postgres.url }}`, `{{ services.x.url }}`, `{{ services.x.internalUrl }}`) + tests (2026-12-03)
 - [ ] B5. Resolver part 1: expand required services recursively, default tags, cycle detection + tests
 - [ ] B6. Resolver part 2: merge infra (one Postgres with a DB per service, union of Kafka topics, one Redis) + tests
 - [ ] B7. Command grammar parser for all Slack commands in MVP.md §8, with "did you mean" suggestions + tests
