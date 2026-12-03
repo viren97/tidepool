@@ -14,6 +14,13 @@ object TideYaml {
         .enable(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES)
         .build()
 
+    /**
+     * Parses and validates: what callers outside tests should use.
+     * @throws TideYamlException when the text can't be parsed.
+     * @throws TideValidationException when it parses but breaks a rule.
+     */
+    fun load(text: String): TideFile = TideValidator.requireValid(parse(text))
+
     /** @throws TideYamlException when the YAML is malformed or doesn't match the `tide.yaml` shape. */
     fun parse(text: String): TideFile {
         if (text.isBlank()) throw TideYamlException("document is empty", path = "", line = null, column = null)
