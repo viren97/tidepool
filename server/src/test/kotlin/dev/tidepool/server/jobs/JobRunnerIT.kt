@@ -41,6 +41,7 @@ class JobRunnerIT @Autowired constructor(
     private val jdbc: JdbcTemplate,
     private val tx: TransactionTemplate,
     private val handler: ScriptedHandler,
+    private val props: JobProperties,
 ) {
     /** CREATE jobs run steps a, b, c; [failures] makes a step throw that many times. */
     class ScriptedHandler : JobHandler {
@@ -166,8 +167,10 @@ class JobRunnerIT @Autowired constructor(
 
     @Test
     fun `unknown kind fails the job`() {
+        // A runner that only knows CREATE, so this doesn't depend on which handlers the app registers.
+        val createOnly = JobRunner(jdbc, jobs, steps, listOf(handler), props)
         val j = job("jobs-8", JobKind.EXTEND)
-        runner.runOnce()
+        createOnly.runOnce()
         val failed = jobs.findById(j.id!!).get()
         assertEquals(JobStatus.FAILED, failed.status)
         assertEquals("No handler for EXTEND jobs", failed.error)
