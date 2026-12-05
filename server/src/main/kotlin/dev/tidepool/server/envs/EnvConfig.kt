@@ -17,6 +17,9 @@ import dev.tidepool.server.store.EnvRecipeRepository
 import dev.tidepool.server.store.EnvRepository
 import dev.tidepool.server.store.EventRepository
 import dev.tidepool.server.store.JobKind
+import dev.tidepool.server.api.Fabric8PodLogs
+import dev.tidepool.server.api.PodLogs
+import dev.tidepool.server.api.ServiceCatalog
 import dev.tidepool.server.store.JobRepository
 import dev.tidepool.server.store.JobStepRepository
 import org.springframework.transaction.PlatformTransactionManager
@@ -105,6 +108,13 @@ class EnvConfig {
 
     @Bean
     fun envState(envs: EnvRepository, recipes: EnvRecipeRepository, events: EventRepository): EnvState = JdbcEnvState(envs, recipes, events)
+
+    @Bean
+    fun serviceCatalog(props: GitHubProperties, tideFiles: TideFileSource, registry: ImageRegistry, builds: BuildTracker) =
+        ServiceCatalog(props.serviceRepos(), tideFiles, registry, builds)
+
+    @Bean
+    fun podLogs(client: KubernetesClient): PodLogs = Fabric8PodLogs(client)
 
     @Bean
     fun envService(
