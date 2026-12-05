@@ -8,6 +8,8 @@ kotlin {
     jvmToolchain(21)
     compilerOptions {
         freeCompilerArgs.add("-Xjsr305=strict")
+        // Parameter names in bytecode, for Spring Data query parameters.
+        javaParameters = true
     }
 }
 
@@ -18,6 +20,7 @@ dependencies {
     implementation(libs.spring.boot.starter.actuator)
     implementation(libs.kotlin.reflect)
     // Tidepool's own state (MVP.md §9): Postgres (RDS) + Flyway.
+    implementation(libs.spring.boot.starter.data.jdbc)
     implementation(libs.spring.boot.starter.flyway)
     implementation(libs.flyway.postgresql)
     runtimeOnly(libs.postgresql)
