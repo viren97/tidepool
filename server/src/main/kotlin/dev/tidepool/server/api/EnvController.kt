@@ -29,6 +29,8 @@ const val USER_HEADER = "X-Tidepool-User"
 
 data class ExtendRequest(val ttl: String? = null)
 
+data class RecreateRequest(val latest: Boolean = false)
+
 /** `/api/v1/envs*` from MVP.md §8. Changes answer `202` with the queued job; progress comes from `GET` and events. */
 @RestController
 @RequestMapping("/api/v1/envs")
@@ -57,6 +59,12 @@ class EnvController(private val envs: EnvService, private val bus: EnvEventBus) 
     @ResponseStatus(HttpStatus.ACCEPTED)
     fun refresh(@RequestHeader(USER_HEADER) user: String, @PathVariable ns: String, @RequestBody(required = false) req: RefreshEnvRequest?): QueuedJob =
         envs.refresh(user, ns, req ?: RefreshEnvRequest())
+
+    /** Not in MVP.md §8's list; Slack's `recreate` and the UI's Recreate button need it. */
+    @PostMapping("/{ns}/recreate")
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    fun recreate(@RequestHeader(USER_HEADER) user: String, @PathVariable ns: String, @RequestBody(required = false) req: RecreateRequest?): QueuedJob =
+        envs.recreate(user, ns, req?.latest ?: false)
 
     @PostMapping("/{ns}/extend")
     @ResponseStatus(HttpStatus.ACCEPTED)

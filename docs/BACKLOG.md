@@ -68,9 +68,9 @@ Actions CI, and locally only when Docker is available.
 - [x] E7. Event bus + SSE endpoint `/api/v1/envs/{ns}/events` (2026-12-05)
 - [x] E8. TTL reaper (`@Scheduled`), with expiring/expired events (2026-12-05)
 - [x] E9. Off-hours scheduler: warn events, destroy with recipe saved, `SLEEPING_DESTROYED` state (2026-12-05)
-- [ ] E10. Recreate (manual + morning auto-recreate) from the saved recipe, `--latest` option
-- [ ] E11. Reconciler: Tidepool-labelled namespaces vs DB, flag orphans
-- [ ] E12. Quotas: per-user and cluster-wide env limits, clear errors
+- [x] E10. Recreate (manual + morning auto-recreate) from the saved recipe, `--latest` option (2026-12-05)
+- [x] E11. Reconciler: Tidepool-labelled namespaces vs DB, flag orphans (2026-12-05)
+- [x] E12. Quotas: per-user and cluster-wide env limits, clear errors (2026-12-05)
 
 ## F. Web UI (Thymeleaf + htmx)
 - [ ] F1. "Sign in with Slack" (Spring Security OAuth2/OIDC) + layout template
@@ -88,7 +88,7 @@ Actions CI, and locally only when Docker is available.
 - [ ] G6. Remaining commands: `refresh`, `extend`, `down`, `logs`, `keep`, `recreate`, `schedule`, `services`, `images`, `builds`; Slack user → Tidepool user by email
 
 ## H. Infra and packaging (written + validated, never applied by automation)
-- [ ] H1. Reusable workflow `.github/workflows/build-push-ecr.yml` (OIDC, tag conventions, `tidepool.tag=` run name)
+- [x] H1. Reusable workflow `.github/workflows/build-push-ecr.yml` (OIDC, tag conventions, `tidepool.tag=` run name) (2026-12-05)
 - [x] H2. Terraform: VPC + EKS (managed node group, Cluster Autoscaler, EBS CSI, Pod Identity) (2026-12-05)
 - [ ] H3. Terraform: ECR repos + lifecycle rules + GitHub OIDC role `github-ecr-push`
 - [ ] H4. Terraform: Route53 + ACM wildcard + Traefik behind NLB

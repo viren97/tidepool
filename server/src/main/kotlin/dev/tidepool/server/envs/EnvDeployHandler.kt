@@ -174,7 +174,10 @@ class EnvDeployHandler(
         state.setStatus(ns, EnvStatus.READY)
         val (type, text) = when (kind) {
             JobKind.REFRESH -> "refreshed" to "$ns " + changes(params.previous, state.recipe(ns)?.services.orEmpty())
-            JobKind.RECREATE -> "recreated" to "$ns recreated, ready at ${clock.instant()}"
+            JobKind.RECREATE -> {
+                state.wokeUp(ns, clock.instant())
+                "recreated" to "$ns recreated, ready at ${clock.instant()}"
+            }
             else -> {
                 val took = Duration.between(state.env(ns).createdAt, clock.instant())
                 "ready" to "$ns ready in ${took.toMinutes()}m${"%02d".format(took.toSecondsPart())}s"

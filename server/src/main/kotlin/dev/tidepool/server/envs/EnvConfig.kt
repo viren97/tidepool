@@ -121,6 +121,10 @@ class EnvConfig {
     fun sleepEnvHandler(state: EnvState, deployer: EnvDeployer) = SleepEnvHandler(state, deployer)
 
     @Bean
+    fun reconciler(client: KubernetesClient, envs: EnvRepository, state: EnvState, jobProps: JobProperties) =
+        Reconciler(Fabric8ManagedNamespaces(client), { envs.findByStatusNotOrderByCreatedAt() }, state, jobProps)
+
+    @Bean
     fun ttlReaper(envs: EnvRepository, jobs: JobRepository, events: EventRepository, state: EnvState, jobProps: JobProperties) =
         TtlReaper(JdbcReaperStore(envs, jobs, events), state, jobProps)
 
