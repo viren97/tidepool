@@ -60,7 +60,7 @@ Actions CI, and locally only when Docker is available.
 - [x] E2. Spring Data JDBC repositories + Testcontainers Postgres test (2026-12-05)
 - [x] E3. Job runner: claim with `FOR UPDATE SKIP LOCKED`, virtual-thread executor, retries, resume after restart (2026-12-05)
 - [x] E4a. Create-env job logic: resolve → check images → wait for build → deploy → ready, behind small interfaces, unit-tested with fakes (2026-12-05)
-- [ ] E4b. Create-env wiring: Spring beans and config for the Kubernetes, ECR and GitHub clients, JDBC-backed env state, integration test
+- [x] E4b. Create-env wiring: Spring beans and config for the Kubernetes, ECR and GitHub clients, JDBC-backed env state, integration test (2026-12-05)
 - [ ] E5. Refresh, extend and delete jobs
 - [ ] E6. REST API `/api/v1/envs*` and `/api/v1/services*` (MVP.md §8)
 - [ ] E7. Event bus + SSE endpoint `/api/v1/envs/{ns}/events`
