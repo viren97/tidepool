@@ -1,0 +1,120 @@
+package dev.tidepool.server.api
+
+import dev.tidepool.server.deployer.ServiceImage
+import dev.tidepool.server.envs.CreateEnvParams
+import dev.tidepool.server.envs.EnvState
+import dev.tidepool.server.envs.Recipe
+import dev.tidepool.server.store.JobKind
+import dev.tidepool.server.store.JobRepository
+import dev.tidepool.server.support.PostgresTestConfig
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Tag
+import org.junit.jupiter.api.Test
+import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.beans.factory.annotation.Value
+import org.springframework.boot.test.context.SpringBootTest
+import org.springframework.context.annotation.Import
+import java.net.URI
+import java.net.http.HttpClient
+import java.net.http.HttpRequest
+import java.net.http.HttpResponse
+
+/** `/api/v1/envs*` over HTTP with Postgres; jobs are only queued, not run (backlog E6). */
+@SpringBootTest(
+    webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
+    properties = ["tidepool.jobs.enabled=false", "tidepool.admins=ops"],
+)
+@Import(PostgresTestConfig::class)
+@Tag("integration")
+class EnvApiIT(@Value("\${local.server.port}") private val port: Int) {
+
+    @Autowired lateinit var jobs: JobRepository
+    @Autowired lateinit var state: EnvState
+
+    private val http = HttpClient.newHttpClient()
+
+    private fun call(method: String, path: String, user: String? = "asha", body: String? = null): HttpResponse<String> {
+        val req = HttpRequest.newBuilder(URI.create("http://localhost:$port/api/v1/envs$path"))
+            .header("Content-Type", "application/json")
+            .apply { user?.let { header(USER_HEADER, it) } }
+            .method(method, body?.let { HttpRequest.BodyPublishers.ofString(it) } ?: HttpRequest.BodyPublishers.noBody())
+            .build()
+        return http.send(req, HttpResponse.BodyHandlers.ofString())
+    }
+
+    private fun HttpResponse<String>.detail() = Regex(""""detail":"((?:[^"\\]|\\.)*)"""").find(body())?.groupValues?.get(1)?.replace("\\\"", "\"")
+
+    @Test
+    fun `create with an auto name queues a CREATE job`() {
+        val res = call("POST", "", "ravi", """{"services":[{"name":"orders-api","tag":"pr-42"},{"name":"web"}],"data":"seed","ttl":"48h"}""")
+        assertEquals(202, res.statusCode(), res.body())
+        assertTrue(res.body().contains(""""namespace":"ravi-orders-pr42""""), res.body())
+
+        val job = jobs.findByNamespaceOrderByIdDesc("ravi-orders-pr42").single()
+        assertEquals(JobKind.CREATE, job.kind)
+        assertEquals("ravi", job.requestedBy)
+        assertEquals("pr-42", CreateEnvParams.fromJson(job.params).services.first().tag)
+
+        val env = call("GET", "/ravi-orders-pr42")
+        assertEquals(200, env.statusCode())
+        assertTrue(env.body().contains(""""status":"PENDING""""), env.body())
+        assertTrue(env.body().contains(""""kind":"CREATE""""), env.body())
+
+        val second = call("POST", "", "ravi", """{"services":[{"name":"orders-api","tag":"pr-42"}]}""")
+        assertTrue(second.body().contains(""""namespace":"ravi-orders-pr42-2""""), second.body())
+    }
+
+    @Test
+    fun `refusals carry the message from the error table`() {
+        call("POST", "", "asha", """{"services":[{"name":"web"}],"name":"taken-1"}""")
+        val taken = call("POST", "", "meera", """{"services":[{"name":"web"}],"name":"taken-1"}""")
+        assertEquals(409, taken.statusCode())
+        assertEquals("Namespace taken-1 already exists (owner @asha). Try taken-1-2 or pick another --name", taken.detail())
+
+        val bad = call("POST", "", "asha", """{"services":[{"name":"web"}],"name":"Orders_PR42"}""")
+        assertEquals(400, bad.statusCode())
+        assertTrue(bad.detail()!!.startsWith("\"Orders_PR42\" isn't a valid namespace"), bad.detail())
+
+        assertEquals("--ttl can be at most 168h", call("POST", "", "asha", """{"services":[{"name":"web"}],"ttl":"30d"}""").detail())
+        assertEquals("--data must be empty or seed", call("POST", "", "asha", """{"services":[{"name":"web"}],"data":"prod"}""").detail())
+        assertEquals("Name at least one service", call("POST", "", "asha", """{"services":[]}""").detail())
+
+        val unknown = call("GET", "/taken-l")
+        assertEquals(404, unknown.statusCode())
+        assertEquals("No Tidepool env named taken-l. Did you mean taken-1?", unknown.detail())
+
+        assertEquals(400, call("POST", "", user = null, body = """{"services":[{"name":"web"}]}""").statusCode())
+    }
+
+    @Test
+    fun `extend, refresh and delete queue their jobs`() {
+        call("POST", "", "kiran", """{"services":[{"name":"web"}],"name":"kiran-life"}""")
+
+        assertEquals(202, call("POST", "/kiran-life/extend", "kiran", """{"ttl":"24h"}""").statusCode())
+        assertEquals("\"soon\" isn't a duration: use minutes, hours or days like 30m, 24h, 7d",
+            call("POST", "/kiran-life/extend", "kiran", """{"ttl":"soon"}""").detail())
+
+        assertEquals("kiran-life hasn't finished its first deploy yet", call("POST", "/kiran-life/refresh", "kiran", "{}").detail())
+        state.saveRecipe("kiran-life", Recipe(listOf(ServiceImage("web", "main", "sha256:w")), null))
+        assertEquals(202, call("POST", "/kiran-life/refresh", "kiran", """{"resetData":true}""").statusCode())
+        val refresh = jobs.findByNamespaceOrderByIdDesc("kiran-life").first()
+        assertEquals(JobKind.REFRESH, refresh.kind)
+        assertTrue(CreateEnvParams.fromJson(refresh.params).resetData)
+
+        assertEquals(403, call("DELETE", "/kiran-life", "meera").statusCode())
+        assertEquals(202, call("DELETE", "/kiran-life", "ops").statusCode())
+        assertEquals(
+            listOf(JobKind.DELETE, JobKind.REFRESH, JobKind.EXTEND, JobKind.CREATE),
+            jobs.findByNamespaceOrderByIdDesc("kiran-life").map { it.kind },
+        )
+    }
+
+    @Test
+    fun `list by owner`() {
+        call("POST", "", "lena", """{"services":[{"name":"web"}],"name":"lena-one"}""")
+        val mine = call("GET", "?owner=me", "lena")
+        assertTrue(mine.body().contains("lena-one") && !mine.body().contains("kiran-life"), mine.body())
+        assertTrue(call("GET", "?owner=lena", null).body().contains("lena-one"))
+    }
+}

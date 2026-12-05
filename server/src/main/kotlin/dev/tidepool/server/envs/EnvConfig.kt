@@ -17,6 +17,10 @@ import dev.tidepool.server.store.EnvRecipeRepository
 import dev.tidepool.server.store.EnvRepository
 import dev.tidepool.server.store.EventRepository
 import dev.tidepool.server.store.JobKind
+import dev.tidepool.server.store.JobRepository
+import dev.tidepool.server.store.JobStepRepository
+import org.springframework.transaction.PlatformTransactionManager
+import org.springframework.transaction.support.TransactionTemplate
 import dev.tidepool.server.deployer.TideLabels
 import io.fabric8.kubernetes.api.model.DeletionPropagation
 import java.time.Duration
@@ -42,6 +46,8 @@ data class TidepoolProperties(
     val baseDomain: String = "tide.localhost",
     val aws: Aws = Aws(),
     val defaults: Defaults = Defaults(),
+    /** Slack handles (without `@`) who may act on anyone's env, e.g. `down` (MVP.md §8). */
+    val admins: Set<String> = emptySet(),
 ) {
     data class Aws(val region: String = "ap-south-1")
 
@@ -51,6 +57,8 @@ data class TidepoolProperties(
         val maxTtl: Duration = Duration.ofHours(168),
         val maxEnvsPerUser: Int = 3,
         val maxEnvs: Int = 30,
+        /** Used when an env doesn't pick one (MVP.md §3.5 `schedules.default`). */
+        val schedule: String = "office-ist",
     )
 }
 
@@ -97,6 +105,16 @@ class EnvConfig {
 
     @Bean
     fun envState(envs: EnvRepository, recipes: EnvRecipeRepository, events: EventRepository): EnvState = JdbcEnvState(envs, recipes, events)
+
+    @Bean
+    fun envService(
+        envs: EnvRepository,
+        jobs: JobRepository,
+        steps: JobStepRepository,
+        state: EnvState,
+        tx: PlatformTransactionManager,
+        props: TidepoolProperties,
+    ) = EnvService(envs, jobs, steps, state, TransactionTemplate(tx), props)
 
     @Bean
     fun extendEnvHandler(state: EnvState, deployer: EnvDeployer, props: TidepoolProperties) =
