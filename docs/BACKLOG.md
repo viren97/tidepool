@@ -51,7 +51,7 @@ Actions CI, and locally only when Docker is available.
 ## D. Integrations
 - [x] D1. `ImageRegistry` interface + ECR implementation (`DescribeImages`, tag → digest) + fake for tests (2026-12-05)
 - [x] D2. GitHub App auth: JWT → installation token, cached and refreshed (2026-12-05)
-- [ ] D3. GitHub builds: find the run for a tag/PR/branch (`tidepool.tag=` run name), read jobs and steps → progress model
+- [x] D3. GitHub builds: find the run for a tag/PR/branch (`tidepool.tag=` run name), read jobs and steps → progress model (2026-12-05)
 - [ ] D4. GitHub `workflow_dispatch` for `--build` + reading `tide.yaml` at a commit
 - [ ] D5. GitHub webhook endpoint with HMAC verification for `workflow_run` / `workflow_job`
 
