@@ -23,3 +23,11 @@ output "github_ecr_push_role_arn" {
 output "ecr_repository_urls" {
   value = { for name, repo in aws_ecr_repository.service : name => repo.repository_url }
 }
+
+output "nlb_hostname" {
+  value = local.nlb_hostname
+}
+
+output "certificate_arn" {
+  value = aws_acm_certificate_validation.wildcard.certificate_arn
+}

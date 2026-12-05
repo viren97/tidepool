@@ -2,3 +2,5 @@ region       = "ap-south-1"
 cluster_name = "tidepool"
 github_org = "acme"
 ecr_repos = ["orders-api", "payments-api", "web"]
+hosted_zone = "acme.dev"
+base_domain = "tide.acme.dev"
