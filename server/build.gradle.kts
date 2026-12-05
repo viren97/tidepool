@@ -22,6 +22,7 @@ dependencies {
     implementation(libs.fabric8.client)
 
     testImplementation(libs.spring.boot.starter.test)
+    testImplementation(libs.fabric8.server.mock)
     testRuntimeOnly(libs.junit.platform.launcher)
 }
 
