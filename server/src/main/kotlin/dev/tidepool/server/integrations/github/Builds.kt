@@ -69,9 +69,18 @@ data class BuildProgress(
 class BuildTracker(private val source: BuildSource, private val lookback: Int = 50) {
 
     /** The newest run whose name carries `tidepool.tag=<tag>` (the reusable workflow sets it), or null. */
-    fun findRun(repo: String, workflow: String, tag: String): RunInfo? {
-        val marker = Regex("""(^|\s)tidepool\.tag=${Regex.escape(tag)}(\s|$)""")
-        return source.recentRuns(repo, workflow, lookback).firstOrNull { marker.containsMatchIn(it.title) }
+    fun findRun(repo: String, workflow: String, tag: String): RunInfo? =
+        source.recentRuns(repo, workflow, lookback).firstOrNull { tagOf(it) == tag }
+
+    /** Recent runs, newest first, only those building [tag] when it's given (`/tide builds <svc> --ref`). */
+    fun runs(repo: String, workflow: String, tag: String? = null, limit: Int = 10): List<RunInfo> =
+        source.recentRuns(repo, workflow, lookback).filter { tag == null || tagOf(it) == tag }.take(limit)
+
+    /** The image tag a run builds, from `tidepool.tag=<tag>` in its name. */
+    fun tagOf(run: RunInfo): String? = marker.find(run.title)?.groupValues?.get(1)
+
+    private companion object {
+        val marker = Regex("""(?:^|\s)tidepool\.tag=(\S+)""")
     }
 
     fun progress(repo: String, run: RunInfo, now: Instant = Instant.now()): BuildProgress {
