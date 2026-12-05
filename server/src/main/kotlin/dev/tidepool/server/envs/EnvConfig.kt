@@ -99,6 +99,13 @@ class EnvConfig {
     fun envState(envs: EnvRepository, recipes: EnvRecipeRepository, events: EventRepository): EnvState = JdbcEnvState(envs, recipes, events)
 
     @Bean
+    fun extendEnvHandler(state: EnvState, deployer: EnvDeployer, props: TidepoolProperties) =
+        ExtendEnvHandler(state, deployer, props.defaults.maxTtl)
+
+    @Bean
+    fun deleteEnvHandler(state: EnvState, deployer: EnvDeployer) = DeleteEnvHandler(state, deployer)
+
+    @Bean
     fun refreshEnvHandler(
         tideFiles: TideFileSource,
         registry: ImageRegistry,
