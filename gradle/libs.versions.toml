@@ -3,6 +3,7 @@ kotlin = "2.3.21"
 spring-boot = "4.1.2"
 fabric8 = "7.9.0"
 aws-sdk = "2.60.0"
+hub4j = "1.330"
 
 [libraries]
 spring-boot-bom = { module = "org.springframework.boot:spring-boot-dependencies", version.ref = "spring-boot" }
@@ -23,6 +24,7 @@ testcontainers-k3s = { module = "org.testcontainers:testcontainers-k3s" }
 testcontainers-junit = { module = "org.testcontainers:testcontainers-junit-jupiter" }
 aws-bom = { module = "software.amazon.awssdk:bom", version.ref = "aws-sdk" }
 aws-ecr = { module = "software.amazon.awssdk:ecr" }
+hub4j-github-api = { module = "org.kohsuke:github-api", version.ref = "hub4j" }
 
 [plugins]
 kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }

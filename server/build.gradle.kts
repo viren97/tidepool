@@ -23,6 +23,8 @@ dependencies {
     // AWS (MVP.md §9): ECR for image tags and digests.
     implementation(platform(libs.aws.bom))
     implementation(libs.aws.ecr)
+    // GitHub (MVP.md §9): App auth, Actions runs, jobs and dispatch.
+    implementation(libs.hub4j.github.api)
 
     testImplementation(libs.spring.boot.starter.test)
     testImplementation(libs.fabric8.server.mock)
