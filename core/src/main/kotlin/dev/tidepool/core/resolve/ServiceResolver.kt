@@ -41,6 +41,11 @@ sealed interface ResolveProblem {
         override val message = "Services require each other in a loop: ${path.joinToString(" -> ")}"
     }
 
+    data class SharedDatabase(val database: String, val services: List<String>) : ResolveProblem {
+        override val message =
+            "${services.joinToString(" and ")} all ask for Postgres database \"$database\": each service needs its own"
+    }
+
     data class NameMismatch(val name: String, val tag: String, val declared: String) : ResolveProblem {
         override val message = "tide.yaml of $name at $tag declares service \"$declared\""
     }
