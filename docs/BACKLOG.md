@@ -53,7 +53,7 @@ Actions CI, and locally only when Docker is available.
 - [x] D2. GitHub App auth: JWT → installation token, cached and refreshed (2026-12-05)
 - [x] D3. GitHub builds: find the run for a tag/PR/branch (`tidepool.tag=` run name), read jobs and steps → progress model (2026-12-05)
 - [x] D4. GitHub `workflow_dispatch` for `--build` + reading `tide.yaml` at a commit (2026-12-05)
-- [ ] D5. GitHub webhook endpoint with HMAC verification for `workflow_run` / `workflow_job`
+- [x] D5. GitHub webhook endpoint with HMAC verification for `workflow_run` / `workflow_job` (2026-12-05)
 
 ## E. Server (state, jobs, API)
 - [ ] E1. Flyway schema: `envs`, `env_recipes`, `jobs`, `job_steps`, `events`
