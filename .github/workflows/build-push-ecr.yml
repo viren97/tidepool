@@ -86,9 +86,10 @@ jobs:
             slug=$(printf '%s' "$REF_NAME" | tr '[:upper:]' '[:lower:]' | sed -E 's/[^a-z0-9.]+/-/g; s/^-+//; s/-+$//')
             tags="$tags $slug"
           fi
-          if [ -n "$EXTRA_TAG" ] && ! printf '%s\n' $tags | grep -qx -- "$EXTRA_TAG"; then
-            tags="$tags $EXTRA_TAG"
-          fi
+          case " $tags " in
+            *" $EXTRA_TAG "*) ;;
+            *) [ -z "$EXTRA_TAG" ] || tags="$tags $EXTRA_TAG" ;;
+          esac
           echo "list=$tags" >> "$GITHUB_OUTPUT"
           echo "Tags: $tags"
 

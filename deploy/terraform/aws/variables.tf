@@ -1,0 +1,47 @@
+variable "region" {
+  description = "AWS region for everything Tidepool runs on"
+  type        = string
+}
+
+variable "cluster_name" {
+  description = "EKS cluster name; also prefixes the IAM roles"
+  type        = string
+  default     = "tidepool"
+}
+
+variable "kubernetes_version" {
+  type    = string
+  default = "1.33"
+}
+
+variable "vpc_cidr" {
+  type    = string
+  default = "10.40.0.0/16"
+}
+
+variable "node_instance_types" {
+  description = "Env workloads run here; an env with Postgres, Kafka, Redis and three services needs about 2 vCPU / 4 GiB"
+  type        = list(string)
+  default     = ["m6i.xlarge"]
+}
+
+variable "node_min_size" {
+  type    = number
+  default = 1
+}
+
+variable "node_max_size" {
+  description = "Upper bound for the Cluster Autoscaler"
+  type        = number
+  default     = 8
+}
+
+variable "node_disk_size" {
+  type    = number
+  default = 50
+}
+
+variable "cluster_autoscaler_chart_version" {
+  type    = string
+  default = "9.46.6"
+}
