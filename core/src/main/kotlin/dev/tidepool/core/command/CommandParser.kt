@@ -164,6 +164,9 @@ object CommandParser {
 
     private fun namespace(s: String): String = NamespaceNames.check(s)?.let { throw Problem(it.message) } ?: s
 
+    /** A duration like `30m`, `24h` or `7d` (the `--ttl` and `extend` format), or null. Used by the REST API too. */
+    fun parseDuration(s: String): Duration? = try { duration(s, "") } catch (e: Problem) { null }
+
     private fun duration(s: String, what: String): Duration {
         val m = durationFormat.matchEntire(s) ?: throw Problem("$what \"$s\" isn't a duration: use minutes, hours or days like 30m, 24h, 7d")
         val n = m.groupValues[1].toLong()

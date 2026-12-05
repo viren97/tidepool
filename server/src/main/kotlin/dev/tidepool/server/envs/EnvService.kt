@@ -1,0 +1,173 @@
+package dev.tidepool.server.envs
+
+import dev.tidepool.core.command.CommandParser
+import dev.tidepool.core.command.Suggestions
+import dev.tidepool.core.env.NamespaceNames
+import dev.tidepool.core.resolve.RequestedService
+import dev.tidepool.core.tide.DataMode
+import dev.tidepool.server.deployer.ServiceImage
+import dev.tidepool.server.store.EnvRecord
+import dev.tidepool.server.store.EnvRepository
+import dev.tidepool.server.store.EnvStatus
+import dev.tidepool.server.store.JobKind
+import dev.tidepool.server.store.JobRecord
+import dev.tidepool.server.store.JobRepository
+import dev.tidepool.server.store.JobStepRepository
+import org.springframework.transaction.support.TransactionTemplate
+import java.time.Clock
+import java.time.Duration
+import java.time.Instant
+
+/** A request the API refuses; [message] is shown to the user as is (MVP.md §8 error table). */
+class EnvRequestException(val kind: Kind, message: String) : RuntimeException(message) {
+    enum class Kind { BAD_REQUEST, NOT_FOUND, CONFLICT, FORBIDDEN }
+}
+
+data class ServiceRef(val name: String, val tag: String? = null)
+
+/** `POST /api/v1/envs` (MVP.md §8). `ttl` like `24h`; `data` is `empty` or `seed`. */
+data class CreateEnvRequest(
+    val services: List<ServiceRef> = emptyList(),
+    val name: String? = null,
+    val ttl: String? = null,
+    val data: String? = null,
+    val build: Boolean = false,
+    val wait: Boolean = false,
+    val schedule: String? = null,
+    val recreateMorning: Boolean = false,
+)
+
+data class RefreshEnvRequest(val services: List<ServiceRef> = emptyList(), val resetData: Boolean = false, val build: Boolean = false)
+
+data class QueuedJob(val namespace: String, val jobId: Long)
+
+data class StepView(val name: String, val status: String, val detail: String?, val error: String?)
+
+data class JobView(val id: Long, val kind: JobKind, val status: String, val error: String?, val steps: List<StepView>)
+
+data class EnvView(
+    val namespace: String,
+    val owner: String,
+    val status: EnvStatus,
+    val statusDetail: String?,
+    val schedule: String,
+    val recreateMorning: Boolean,
+    val keepUntil: Instant?,
+    val expiresAt: Instant,
+    val createdAt: Instant,
+    val services: List<ServiceImage>,
+    val urls: List<String>,
+    val lastJob: JobView?,
+)
+
+/**
+ * What the REST API (and later Slack and the UI) does to envs (backlog E6): checks a request, then
+ * records it as a queued job for the job runner. Nothing here talks to the cluster.
+ */
+class EnvService(
+    private val envs: EnvRepository,
+    private val jobs: JobRepository,
+    private val steps: JobStepRepository,
+    private val state: EnvState,
+    private val tx: TransactionTemplate,
+    private val props: TidepoolProperties,
+    private val clock: Clock = Clock.systemUTC(),
+) {
+    fun create(user: String, req: CreateEnvRequest): QueuedJob {
+        if (req.services.isEmpty()) bad("Name at least one service")
+        val ttl = req.ttl?.let(::duration) ?: props.defaults.ttl
+        if (ttl > props.defaults.maxTtl) bad("--ttl can be at most ${props.defaults.maxTtl.toHours()}h")
+        val data = req.data?.let { mode -> DataMode.entries.find { it.name.equals(mode, ignoreCase = true) } ?: bad("--data must be empty or seed") }
+        return tx.execute {
+            val ns = req.name?.let { name ->
+                NamespaceNames.check(name)?.let { bad(it.message) }
+                envs.findById(name).orElse(null)?.takeIf { it.status != EnvStatus.DELETED }?.let { taken ->
+                    val other = NamespaceNames.suggestion(name, ::taken)
+                    throw EnvRequestException(EnvRequestException.Kind.CONFLICT,
+                        "Namespace $name already exists (owner @${taken.owner}). " + (other?.let { "Try $it or pick another --name" } ?: "Pick another --name"))
+                }
+                name
+            } ?: req.services.first().let { first ->
+                NamespaceNames.firstFree(NamespaceNames.autoName(user, first.name, first.tag ?: "main"), ::taken)
+                    ?: conflict("Every name like ${NamespaceNames.autoName(user, first.name, first.tag ?: "main")} is taken: pick a --name")
+            }
+            val now = clock.instant()
+            val previous = envs.findById(ns).orElse(null)
+            envs.save(
+                EnvRecord(
+                    namespace = ns, owner = user, schedule = req.schedule ?: props.defaults.schedule, recreateMorning = req.recreateMorning,
+                    expiresAt = now + ttl, createdAt = now, updatedAt = now, version = previous?.version,
+                ),
+            )
+            val params = CreateEnvParams(req.services.map { RequestedService(it.name, it.tag) }, data, req.build, req.wait)
+            val job = queue(ns, JobKind.CREATE, params.toJson(), user)
+            state.event(ns, "created", "$ns requested by @$user: ${req.services.joinToString(", ") { it.name + (it.tag?.let { t -> ":$t" } ?: "") }}")
+            job
+        }!!
+    }
+
+    fun list(owner: String?): List<EnvView> =
+        (owner?.let { envs.findByOwnerAndStatusNotOrderByCreatedAt(it) } ?: envs.findByStatusNotOrderByCreatedAt()).map(::view)
+
+    fun get(ns: String): EnvView = view(live(ns))
+
+    fun refresh(user: String, ns: String, req: RefreshEnvRequest): QueuedJob {
+        val env = live(ns)
+        if (env.status == EnvStatus.SLEEPING_DESTROYED) conflict("$ns is asleep for the night: use recreate")
+        val recipe = state.recipe(ns) ?: conflict("$ns hasn't finished its first deploy yet")
+        val params = recipe.refresh(req.services.map { RequestedService(it.name, it.tag) }, req.resetData, req.build)
+        return queue(ns, JobKind.REFRESH, params.toJson(), user)
+    }
+
+    fun extend(user: String, ns: String, ttl: String?): QueuedJob {
+        live(ns)
+        val by = duration(ttl ?: bad("Say how long, like 24h"))
+        return queue(ns, JobKind.EXTEND, ExtendParams(by, user).toJson(), user)
+    }
+
+    /** `down` is for the env's owner or an admin (MVP.md §8). */
+    fun delete(user: String, ns: String): QueuedJob {
+        val env = live(ns)
+        if (user != env.owner && user !in props.admins) {
+            throw EnvRequestException(EnvRequestException.Kind.FORBIDDEN, "Only @${env.owner} or an admin can delete $ns")
+        }
+        return queue(ns, JobKind.DELETE, DeleteParams("by @$user").toJson(), user)
+    }
+
+    private fun taken(name: String) = envs.findById(name).map { it.status != EnvStatus.DELETED }.orElse(false)
+
+    private fun live(ns: String): EnvRecord =
+        envs.findById(ns).orElse(null)?.takeIf { it.status != EnvStatus.DELETED } ?: run {
+            val hint = Suggestions.closest(ns, envs.findByStatusNotOrderByCreatedAt().map { it.namespace })
+            throw EnvRequestException(EnvRequestException.Kind.NOT_FOUND, "No Tidepool env named $ns." + (hint?.let { " Did you mean $it?" } ?: ""))
+        }
+
+    private fun queue(ns: String, kind: JobKind, params: String, user: String): QueuedJob {
+        val job = jobs.save(JobRecord(namespace = ns, kind = kind, params = params, requestedBy = user, runAfter = clock.instant()))
+        return QueuedJob(ns, job.id!!)
+    }
+
+    private fun view(env: EnvRecord): EnvView {
+        val history = jobs.findByNamespaceOrderByIdDesc(env.namespace)
+        val last = history.firstOrNull()?.let { job ->
+            JobView(job.id!!, job.kind, job.status.name, job.error,
+                steps.findByJobIdOrderByPosition(job.id).map { StepView(it.name, it.status.name, it.detail, it.error) })
+        }
+        // The deploy step's detail is the env's URLs (EnvDeployHandler), from its latest successful deploy.
+        val urls = history.asSequence().filter { it.kind in DEPLOY_KINDS }
+            .mapNotNull { job -> steps.findByJobIdOrderByPosition(job.id!!).find { it.name == EnvDeployHandler.DEPLOY && it.status.name == "DONE" } }
+            .firstOrNull()?.detail?.split(' ')?.filter { it.isNotBlank() }.orEmpty()
+        return EnvView(env.namespace, env.owner, env.status, env.statusDetail, env.schedule, env.recreateMorning, env.keepUntil,
+            env.expiresAt, env.createdAt, state.recipe(env.namespace)?.services.orEmpty(), urls, last)
+    }
+
+    private fun duration(text: String): Duration =
+        CommandParser.parseDuration(text) ?: bad("\"$text\" isn't a duration: use minutes, hours or days like 30m, 24h, 7d")
+
+    private fun bad(message: String): Nothing = throw EnvRequestException(EnvRequestException.Kind.BAD_REQUEST, message)
+    private fun conflict(message: String): Nothing = throw EnvRequestException(EnvRequestException.Kind.CONFLICT, message)
+
+    private companion object {
+        val DEPLOY_KINDS = setOf(JobKind.CREATE, JobKind.REFRESH, JobKind.RECREATE)
+    }
+}
