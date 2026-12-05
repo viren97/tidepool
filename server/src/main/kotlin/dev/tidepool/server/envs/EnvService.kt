@@ -124,6 +124,14 @@ class EnvService(
         return queue(ns, JobKind.REFRESH, params.toJson(), user)
     }
 
+    /** Rebuilds an env destroyed for the night from its recipe: same digests, or the newest images with [latest] (MVP.md §3.5). */
+    fun recreate(user: String, ns: String, latest: Boolean): QueuedJob {
+        val env = live(ns)
+        if (env.status != EnvStatus.SLEEPING_DESTROYED) conflict("$ns is running, not asleep: use refresh")
+        val recipe = state.recipe(ns) ?: conflict("$ns has no saved recipe")
+        return queue(ns, JobKind.RECREATE, recipe.recreate(latest).toJson(), user)
+    }
+
     fun extend(user: String, ns: String, ttl: String?): QueuedJob {
         live(ns)
         val by = duration(ttl ?: bad("Say how long, like 24h"))

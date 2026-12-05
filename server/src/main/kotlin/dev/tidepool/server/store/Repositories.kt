@@ -25,6 +25,7 @@ interface JobRepository : ListCrudRepository<JobRecord, Long> {
     fun findByNamespaceOrderByIdDesc(namespace: String): List<JobRecord>
     fun findByStatus(status: JobStatus): List<JobRecord>
     fun existsByNamespaceAndKindAndStatusIn(namespace: String, kind: JobKind, statuses: Collection<JobStatus>): Boolean
+    fun existsByNamespaceAndKindAndCreatedAtGreaterThanEqual(namespace: String, kind: JobKind, since: java.time.Instant): Boolean
 }
 
 interface JobStepRepository : ListCrudRepository<JobStepRecord, Long> {

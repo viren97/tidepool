@@ -71,6 +71,8 @@ class EnvDeployHandlerTest {
         override fun recipe(namespace: String) = recipe
         override fun setExpiry(namespace: String, expiresAt: Instant) { env = env.copy(expiresAt = expiresAt) }
         override fun markDeleted(namespace: String) { setStatus(namespace, EnvStatus.DELETED, null) }
+        var awake: Instant? = null
+        override fun wokeUp(namespace: String, at: Instant) { awake = at }
     }
 
     private val state = MemState(EnvRecord(namespace = "orders-pr-42", owner = "asha", schedule = "office-ist", expiresAt = t0.plusSeconds(86400), createdAt = t0))
@@ -240,6 +242,7 @@ class EnvDeployHandlerTest {
         runAll(JobKind.RECREATE, state.recipe!!.recreate(latest = false))
         assertEquals("sha256:w", deployed.last().digests["web"])
         assertEquals("recreated", state.events.last().first)
+        assertEquals(now, state.awake)
 
         runAll(JobKind.RECREATE, state.recipe!!.recreate(latest = true))
         assertEquals("sha256:w2", deployed.last().digests["web"])

@@ -102,10 +102,17 @@ class EnvApiIT(@Value("\${local.server.port}") private val port: Int) {
         assertEquals(JobKind.REFRESH, refresh.kind)
         assertTrue(CreateEnvParams.fromJson(refresh.params).resetData)
 
+        assertEquals("kiran-life is running, not asleep: use refresh", call("POST", "/kiran-life/recreate", "kiran", "{}").detail())
+        state.setStatus("kiran-life", dev.tidepool.server.store.EnvStatus.SLEEPING_DESTROYED)
+        assertEquals(202, call("POST", "/kiran-life/recreate", "kiran", """{"latest":true}""").statusCode())
+        val recreate = jobs.findByNamespaceOrderByIdDesc("kiran-life").first()
+        assertEquals(JobKind.RECREATE, recreate.kind)
+        assertTrue(CreateEnvParams.fromJson(recreate.params).pinned.isEmpty())
+
         assertEquals(403, call("DELETE", "/kiran-life", "meera").statusCode())
         assertEquals(202, call("DELETE", "/kiran-life", "ops").statusCode())
         assertEquals(
-            listOf(JobKind.DELETE, JobKind.REFRESH, JobKind.EXTEND, JobKind.CREATE),
+            listOf(JobKind.DELETE, JobKind.RECREATE, JobKind.REFRESH, JobKind.EXTEND, JobKind.CREATE),
             jobs.findByNamespaceOrderByIdDesc("kiran-life").map { it.kind },
         )
     }
