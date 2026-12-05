@@ -69,7 +69,7 @@ Actions CI, and locally only when Docker is available.
 - [x] E8. TTL reaper (`@Scheduled`), with expiring/expired events (2026-12-05)
 - [x] E9. Off-hours scheduler: warn events, destroy with recipe saved, `SLEEPING_DESTROYED` state (2026-12-05)
 - [x] E10. Recreate (manual + morning auto-recreate) from the saved recipe, `--latest` option (2026-12-05)
-- [ ] E11. Reconciler: Tidepool-labelled namespaces vs DB, flag orphans
+- [x] E11. Reconciler: Tidepool-labelled namespaces vs DB, flag orphans (2026-12-05)
 - [ ] E12. Quotas: per-user and cluster-wide env limits, clear errors
 
 ## F. Web UI (Thymeleaf + htmx)
