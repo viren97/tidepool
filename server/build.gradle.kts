@@ -19,6 +19,7 @@ dependencies {
     implementation(libs.spring.boot.starter.webmvc)
     implementation(libs.spring.boot.starter.actuator)
     implementation(libs.kotlin.reflect)
+    implementation(libs.jackson.module.kotlin)
     // Tidepool's own state (MVP.md §9): Postgres (RDS) + Flyway.
     implementation(libs.spring.boot.starter.data.jdbc)
     implementation(libs.spring.boot.starter.flyway)
