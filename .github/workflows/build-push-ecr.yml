@@ -1,0 +1,138 @@
+# Reusable build for every service repo (MVP.md §4.1, §4.3; backlog H1).
+# Builds the repo's Docker image and pushes it to ECR with Tidepool's tag conventions:
+#   push to a branch -> sha-<7>, <branch-slug>     pull request -> sha-<7>, pr-<n>
+#   release tag      -> sha-<7>, <tag>             `tag` input  -> also that tag (Tidepool's --build)
+# AWS access is by GitHub OIDC (no stored keys). GitHub ignores `run-name` in a called workflow, so the
+# caller sets `run-name: … tidepool.tag=<tag>`; see docs/build-workflow.md for the caller file.
+name: build-push-ecr
+
+on:
+  workflow_call:
+    inputs:
+      ecr-repository:
+        description: ECR repository name, e.g. orders-api
+        required: true
+        type: string
+      aws-region:
+        required: true
+        type: string
+      aws-role-arn:
+        description: Role trusted for this repo's OIDC tokens, e.g. arn:aws:iam::<acct>:role/github-ecr-push
+        required: true
+        type: string
+      tag:
+        description: An extra tag to push, e.g. pr-42 when Tidepool dispatches a build for a pull request
+        required: false
+        type: string
+        default: ""
+      context:
+        required: false
+        type: string
+        default: "."
+      dockerfile:
+        required: false
+        type: string
+        default: Dockerfile
+      runs-on:
+        description: Runner label; set it for self-hosted runners
+        required: false
+        type: string
+        default: ubuntu-latest
+    outputs:
+      tags:
+        description: The tags pushed, space-separated
+        value: ${{ jobs.docker.outputs.tags }}
+      digest:
+        description: The image digest (sha256:…)
+        value: ${{ jobs.docker.outputs.digest }}
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  docker:
+    name: docker
+    runs-on: ${{ inputs.runs-on }}
+    timeout-minutes: 30
+    outputs:
+      tags: ${{ steps.tags.outputs.list }}
+      digest: ${{ steps.push.outputs.digest }}
+    steps:
+      # For pull requests, build the PR's head commit (not GitHub's merge commit) so sha-<7> names it.
+      - name: Check out
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+
+      - name: Work out tags
+        id: tags
+        env:
+          EVENT: ${{ github.event_name }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          EXTRA_TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          tags="sha-${SHA:0:7}"
+          if [ "$EVENT" = pull_request ]; then
+            tags="$tags pr-$PR_NUMBER"
+          elif [ "$REF_TYPE" = tag ]; then
+            tags="$tags $REF_NAME"
+          else
+            # Same slug as Tidepool's GitHubRepos.slug: lowercase, other characters become '-'.
+            slug=$(printf '%s' "$REF_NAME" | tr '[:upper:]' '[:lower:]' | sed -E 's/[^a-z0-9.]+/-/g; s/^-+//; s/-+$//')
+            tags="$tags $slug"
+          fi
+          if [ -n "$EXTRA_TAG" ] && ! printf '%s\n' $tags | grep -qx -- "$EXTRA_TAG"; then
+            tags="$tags $EXTRA_TAG"
+          fi
+          echo "list=$tags" >> "$GITHUB_OUTPUT"
+          echo "Tags: $tags"
+
+      - name: Configure AWS credentials (OIDC)
+        uses: aws-actions/configure-aws-credentials@v5
+        with:
+          role-to-assume: ${{ inputs.aws-role-arn }}
+          aws-region: ${{ inputs.aws-region }}
+
+      - name: Log in to ECR
+        id: ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Image references
+        id: refs
+        env:
+          REGISTRY: ${{ steps.ecr.outputs.registry }}
+          REPOSITORY: ${{ inputs.ecr-repository }}
+          TAGS: ${{ steps.tags.outputs.list }}
+        run: |
+          set -euo pipefail
+          {
+            echo "refs<<EOF"
+            for t in $TAGS; do echo "$REGISTRY/$REPOSITORY:$t"; done
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build and push
+        id: push
+        uses: docker/build-push-action@v6
+        with:
+          context: ${{ inputs.context }}
+          file: ${{ inputs.context }}/${{ inputs.dockerfile }}
+          push: true
+          tags: ${{ steps.refs.outputs.refs }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Summary
+        env:
+          TAGS: ${{ steps.tags.outputs.list }}
+          DIGEST: ${{ steps.push.outputs.digest }}
+        run: |
+          echo "Pushed ${{ inputs.ecr-repository }} ($DIGEST) as: $TAGS" >> "$GITHUB_STEP_SUMMARY"

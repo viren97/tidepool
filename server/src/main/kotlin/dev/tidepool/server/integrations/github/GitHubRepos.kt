@@ -55,7 +55,10 @@ class GitHubRepos(private val github: GitHub) {
         return TagRef.Branch(branch.name, branch.shA1)
     }
 
-    /** Starts the build workflow on the tag's branch (`/tide up … --build`, MVP.md §4.2). */
+    /**
+     * Starts the build workflow on the tag's branch (`/tide up … --build`, MVP.md §4.2), passing the tag as the
+     * `tag` input so a PR build is also pushed, and named, as `pr-<n>` (docs/build-workflow.md).
+     */
     fun dispatchBuild(repo: String, workflow: String, tag: String): TagRef {
         val ref = resolveTag(repo, tag)
         val branch = when (ref) {
@@ -64,7 +67,7 @@ class GitHubRepos(private val github: GitHub) {
             is TagRef.Release -> ref.tag
             is TagRef.Commit -> throw GitHubLookupException("$tag is a commit, not a branch: it can't be built with --build")
         }
-        repository(repo).getWorkflow(workflow).dispatch(branch)
+        repository(repo).getWorkflow(workflow).dispatch(branch, mapOf<String, Any>("tag" to tag))
         return ref
     }
 
@@ -80,7 +83,7 @@ class GitHubRepos(private val github: GitHub) {
     }
 
     /** Branch name as the reusable workflow turns it into a tag: lowercase, runs of other characters become `-`. */
-    fun slug(branch: String) = branch.lowercase().replace(Regex("[^a-z0-9.]+"), "-").trim('-')
+    fun slug(branch: String) = tagSlug(branch)
 
     private fun repository(repo: String): GHRepository = notFound("Can't read GitHub repo $repo") { github.getRepository(repo) }
 

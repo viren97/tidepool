@@ -88,7 +88,7 @@ Actions CI, and locally only when Docker is available.
 - [ ] G6. Remaining commands: `refresh`, `extend`, `down`, `logs`, `keep`, `recreate`, `schedule`, `services`, `images`, `builds`; Slack user → Tidepool user by email
 
 ## H. Infra and packaging (written + validated, never applied by automation)
-- [ ] H1. Reusable workflow `.github/workflows/build-push-ecr.yml` (OIDC, tag conventions, `tidepool.tag=` run name)
+- [x] H1. Reusable workflow `.github/workflows/build-push-ecr.yml` (OIDC, tag conventions, `tidepool.tag=` run name) (2026-12-05)
 - [ ] H2. Terraform: VPC + EKS (managed node group, Cluster Autoscaler, EBS CSI, Pod Identity)
 - [ ] H3. Terraform: ECR repos + lifecycle rules + GitHub OIDC role `github-ecr-push`
 - [ ] H4. Terraform: Route53 + ACM wildcard + Traefik behind NLB
