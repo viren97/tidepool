@@ -89,7 +89,7 @@ Actions CI, and locally only when Docker is available.
 
 ## H. Infra and packaging (written + validated, never applied by automation)
 - [ ] H1. Reusable workflow `.github/workflows/build-push-ecr.yml` (OIDC, tag conventions, `tidepool.tag=` run name)
-- [ ] H2. Terraform: VPC + EKS (managed node group, Cluster Autoscaler, EBS CSI, Pod Identity)
+- [x] H2. Terraform: VPC + EKS (managed node group, Cluster Autoscaler, EBS CSI, Pod Identity) (2026-12-05)
 - [ ] H3. Terraform: ECR repos + lifecycle rules + GitHub OIDC role `github-ecr-push`
 - [ ] H4. Terraform: Route53 + ACM wildcard + Traefik behind NLB
 - [ ] H5. Terraform: RDS Postgres + Secrets Manager entries + `tidepool-server` and `tidepool-viewers` roles
