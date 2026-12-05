@@ -31,6 +31,8 @@ open class JdbcEnvState(
     override fun markDeleted(namespace: String) =
         update(namespace) { it.copy(status = EnvStatus.DELETED, statusDetail = null, deletedAt = Instant.now()) }
 
+    override fun wokeUp(namespace: String, at: Instant) = update(namespace) { it.copy(awakeSince = at) }
+
     /** Read-modify-write, retried once on an optimistic-lock conflict (another job saved the row at the same moment). */
     private fun update(namespace: String, change: (EnvRecord) -> EnvRecord) {
         repeat(2) { attempt ->

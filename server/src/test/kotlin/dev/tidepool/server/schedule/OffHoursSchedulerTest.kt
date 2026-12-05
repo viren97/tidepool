@@ -2,7 +2,9 @@ package dev.tidepool.server.schedule
 
 import dev.tidepool.core.schedule.OffHours
 import dev.tidepool.server.envs.EnvState
+import dev.tidepool.server.envs.CreateEnvParams
 import dev.tidepool.server.envs.Recipe
+import dev.tidepool.server.deployer.ServiceImage
 import dev.tidepool.server.jobs.JobProperties
 import dev.tidepool.server.store.EnvRecord
 import dev.tidepool.server.store.EnvStatus
@@ -39,15 +41,20 @@ class OffHoursSchedulerTest {
         override fun sleepQueued(namespace: String) = sleeps.any { it.first == namespace }
         override fun warnedSince(namespace: String, since: Instant) = warnings.any { it.first == namespace && it.second >= since }
         override fun queueSleep(namespace: String, params: SleepParams) { sleeps += namespace to params }
+        override fun recreateTried(namespace: String, since: Instant) = recreates.any { it.first == namespace && it.third >= since }
+        override fun queueRecreate(namespace: String, params: String) { recreates += Triple(namespace, params, now) }
     }
+    private val recreates = mutableListOf<Triple<String, String, Instant>>()
+    private val recipe = Recipe(listOf(ServiceImage("web", "main", "sha256:w")), null)
     private val state = object : EnvState {
         override fun env(namespace: String) = envs.getValue(namespace)
         override fun setStatus(namespace: String, status: EnvStatus, detail: String?) {}
         override fun event(namespace: String, type: String, message: String) { warnings += namespace to now; messages += message }
         override fun saveRecipe(namespace: String, recipe: Recipe) {}
-        override fun recipe(namespace: String): Recipe? = null
+        override fun recipe(namespace: String): Recipe? = recipe
         override fun setExpiry(namespace: String, expiresAt: Instant) {}
         override fun markDeleted(namespace: String) {}
+        override fun wokeUp(namespace: String, at: Instant) {}
     }
     private val settings = ScheduleProperties().toSettings()
     private val scheduler = OffHoursScheduler(store, state, settings, JobProperties(), clock)
@@ -93,12 +100,26 @@ class OffHoursSchedulerTest {
     @Test
     fun `always-on, asleep and deleting envs are left alone`() {
         env("qa-1", schedule = "always-on")
-        env("asleep-1", status = EnvStatus.SLEEPING_DESTROYED)
+        env("asleep-1", status = EnvStatus.SLEEPING_DESTROYED) // no --recreate-morning
         env("going-1", status = EnvStatus.DELETING)
         env("odd-1", schedule = "nope")
         at("2026-12-07T21:00")
         assertTrue(sleeps.isEmpty())
         assertTrue(messages.isEmpty())
+        at("2026-12-08T08:45")
+        assertTrue(recreates.isEmpty())
+    }
+
+    @Test
+    fun `recreate-morning brings the env back at 08-45 with the saved digests, once`() {
+        env("orders-pr-42", recreate = true, status = EnvStatus.SLEEPING_DESTROYED)
+        at("2026-12-08T08:44")
+        assertTrue(recreates.isEmpty())
+        at("2026-12-08T08:45")
+        assertEquals(mapOf("web" to "sha256:w"), CreateEnvParams.fromJson(recreates.single().second).pinned)
+        // The recreate failed and the env is asleep again: the schedule doesn't retry it this morning.
+        at("2026-12-08T09:30")
+        assertEquals(1, recreates.size)
     }
 
     @Test
