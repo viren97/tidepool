@@ -1,0 +1,68 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: tidepool-server
+  labels:
+    {{- include "tidepool.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.replicas }}
+  selector:
+    matchLabels:
+      {{- include "tidepool.selector" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "tidepool.selector" . | nindent 8 }}
+      annotations:
+        checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
+    spec:
+      serviceAccountName: {{ .Values.serviceAccount.name }}
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        fsGroup: 1000
+      # Copies tidepool/rds, tidepool/github and tidepool/slack from Secrets Manager (Pod Identity role
+      # tidepool-server). A secret with no value yet (github, slack before §6.3/§6.4) becomes {}.
+      initContainers:
+        - name: secrets
+          image: {{ .Values.secretsInitImage }}
+          command: [sh, -c]
+          args:
+            - |
+              set -u
+              fetch() {
+                aws secretsmanager get-secret-value --region "$AWS_REGION" --secret-id "$2" --query SecretString --output text > "/secrets/$1.json" \
+                  || { echo "no value in $2 yet"; echo '{}' > "/secrets/$1.json"; }
+              }
+              fetch rds "$RDS_SECRET" && fetch github "$GITHUB_SECRET" && fetch slack "$SLACK_SECRET"
+          env:
+            - { name: AWS_REGION, value: {{ .Values.aws.region | quote }} }
+            - { name: RDS_SECRET, value: {{ .Values.aws.rdsSecret | quote }} }
+            - { name: GITHUB_SECRET, value: {{ .Values.github.secret | quote }} }
+            - { name: SLACK_SECRET, value: {{ .Values.slack.secret | quote }} }
+          volumeMounts:
+            - { name: secrets, mountPath: /secrets }
+      containers:
+        - name: server
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          env:
+            - { name: SPRING_CONFIG_ADDITIONAL_LOCATION, value: "file:/config/" }
+          ports:
+            - { name: http, containerPort: 8080 }
+          livenessProbe:
+            httpGet: { path: /actuator/health/liveness, port: http }
+            initialDelaySeconds: 30
+          readinessProbe:
+            httpGet: { path: /actuator/health/readiness, port: http }
+            initialDelaySeconds: 10
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          volumeMounts:
+            - { name: config, mountPath: /config, readOnly: true }
+            - { name: secrets, mountPath: /secrets, readOnly: true }
+      volumes:
+        - name: config
+          configMap: { name: tidepool-server }
+        - name: secrets
+          emptyDir: { medium: Memory }
