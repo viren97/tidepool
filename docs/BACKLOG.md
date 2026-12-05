@@ -57,7 +57,7 @@ Actions CI, and locally only when Docker is available.
 
 ## E. Server (state, jobs, API)
 - [x] E1. Flyway schema: `envs`, `env_recipes`, `jobs`, `job_steps`, `events` (2026-12-05)
-- [ ] E2. Spring Data JDBC repositories + Testcontainers Postgres test
+- [x] E2. Spring Data JDBC repositories + Testcontainers Postgres test (2026-12-05)
 - [ ] E3. Job runner: claim with `FOR UPDATE SKIP LOCKED`, virtual-thread executor, retries, resume after restart
 - [ ] E4. Create-env job: resolve → check images → wait for build → provision → deploy → ready
 - [ ] E5. Refresh, extend and delete jobs
