@@ -13,10 +13,23 @@ import java.security.MessageDigest
 import javax.crypto.Mac
 import javax.crypto.spec.SecretKeySpec
 
-/** `tidepool.github.*` config. The webhook secret comes from the `tidepool/github` secret (MVP.md §6.3). */
+/** `tidepool.github.*` config. Secrets come from the `tidepool/github` secret (MVP.md §6.3). */
 @ConfigurationProperties("tidepool.github")
-data class GitHubProperties(val webhookSecret: String = "") {
-    override fun toString() = "GitHubProperties(webhookSecret=***)"
+data class GitHubProperties(
+    val webhookSecret: String = "",
+    val appId: String = "",
+    val installationId: Long = 0,
+    val privateKey: String = "",
+    val apiUrl: String = "https://api.github.com",
+    /** Service repos, `owner/name` (MVP.md §6.5 `github.services`). The service name is the repo name. */
+    val services: List<String> = emptyList(),
+) {
+    val configured get() = appId.isNotBlank() && installationId > 0 && privateKey.isNotBlank()
+
+    /** Service name → repo. */
+    fun serviceRepos(): Map<String, String> = services.associateBy { it.substringAfter('/') }
+
+    override fun toString() = "GitHubProperties(appId=$appId, installationId=$installationId, services=$services)"
 }
 
 /** A build changed on GitHub. Listeners re-read the run's progress (the 15 s poll is the fallback, MVP.md §2). */

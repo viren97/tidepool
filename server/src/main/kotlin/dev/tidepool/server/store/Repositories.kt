@@ -18,7 +18,7 @@ interface EnvRecipeRepository : ListCrudRepository<EnvRecipeRecord, String> {
         """INSERT INTO env_recipes (namespace, services, data_mode, updated_at) VALUES (:namespace, :services, :dataMode, now())
            ON CONFLICT (namespace) DO UPDATE SET services = EXCLUDED.services, data_mode = EXCLUDED.data_mode, updated_at = now()""",
     )
-    fun upsert(namespace: String, services: String, dataMode: String)
+    fun upsert(namespace: String, services: String, dataMode: String?)
 }
 
 interface JobRepository : ListCrudRepository<JobRecord, Long> {

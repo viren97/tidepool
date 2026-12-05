@@ -37,7 +37,8 @@ data class EnvRecipeRecord(
     @Id val namespace: String,
     /** JSON list of `{name, tag, digest}`. */
     val services: String,
-    val dataMode: DataModeColumn,
+    /** Null: each service keeps its own `data` from tide.yaml. */
+    val dataMode: DataModeColumn?,
     val updatedAt: Instant = Instant.now(),
 )
 
