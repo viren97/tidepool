@@ -138,4 +138,14 @@ class EnvApiIT(@Value("\${local.server.port}") private val port: Int) {
         assertEquals("ready", nextEvent())
         assertEquals(404, call("GET", "/nina-ss/events").statusCode())
     }
+
+    @Test
+    fun `fourth env for one user is refused`() {
+        listOf("quota-a", "quota-b", "quota-c").forEach {
+            assertEquals(202, call("POST", "", "quinn", """{"services":[{"name":"web"}],"name":"$it"}""").statusCode())
+        }
+        val res = call("POST", "", "quinn", """{"services":[{"name":"web"}],"name":"quota-d"}""")
+        assertEquals(409, res.statusCode())
+        assertEquals("You have 3 envs (max 3): quota-a, quota-b, quota-c. Delete one with /tide down <ns>", res.detail())
+    }
 }
