@@ -65,6 +65,8 @@ interface EnvState {
     fun setExpiry(namespace: String, expiresAt: Instant)
     /** Status `DELETED` with `deleted_at` now. */
     fun markDeleted(namespace: String)
+    /** The env came back up (recreated): the off-hours plan counts from [at]. */
+    fun wokeUp(namespace: String, at: Instant)
 }
 
 /** Applies an env to the cluster. The server uses the fabric8 `Deployer`. */

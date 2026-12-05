@@ -76,8 +76,11 @@ class BuildTracker(private val source: BuildSource, private val lookback: Int = 
     fun runs(repo: String, workflow: String, tag: String? = null, limit: Int = 10): List<RunInfo> =
         source.recentRuns(repo, workflow, lookback).filter { tag == null || tagOf(it) == tag }.take(limit)
 
-    /** The image tag a run builds, from `tidepool.tag=<tag>` in its name. */
-    fun tagOf(run: RunInfo): String? = marker.find(run.title)?.groupValues?.get(1)
+    /**
+     * The image tag a run builds, from `tidepool.tag=<tag>` in its name. A branch push names the branch as is
+     * (`feature/Cart_v2`), so it's slugged the way the workflow slugs it (`feature-cart-v2`).
+     */
+    fun tagOf(run: RunInfo): String? = marker.find(run.title)?.groupValues?.get(1)?.let(::tagSlug)
 
     private companion object {
         val marker = Regex("""(?:^|\s)tidepool\.tag=(\S+)""")
@@ -109,3 +112,6 @@ class BuildTracker(private val source: BuildSource, private val lookback: Int = 
         }
     }
 }
+
+/** A branch name as the build workflow turns it into a tag: lowercase, runs of other characters become `-`. */
+fun tagSlug(name: String) = name.lowercase().replace(Regex("[^a-z0-9.]+"), "-").trim('-')
