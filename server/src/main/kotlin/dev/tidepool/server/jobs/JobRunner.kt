@@ -38,9 +38,15 @@ interface JobHandler {
     /** The step names, in order, decided when the job is first claimed. */
     fun steps(job: JobRecord): List<String>
 
-    /** Runs one step. Throw to fail it. The returned text is stored as the step's detail. */
+    /** Runs one step. Throw to fail it, or [StepWait] to run it again later. The returned text is stored as the step's detail. */
     fun run(job: JobRecord, step: String): String?
+
+    /** Called once when the job has failed for good (after its last attempt). */
+    fun failed(job: JobRecord, reason: String) {}
 }
+
+/** Thrown by a step that can't finish yet (e.g. an image build is running): the job is re-queued without using an attempt. */
+class StepWait(val retryIn: Duration, val detail: String) : RuntimeException(detail)
 
 /**
  * Runs jobs from the `jobs` table (backlog E3). A job is claimed with `FOR UPDATE SKIP LOCKED`, so
@@ -119,11 +125,23 @@ class JobRunner(
             try {
                 val detail = handler.run(job, step.name)
                 steps.save(running.copy(status = StepStatus.DONE, detail = detail, finishedAt = Instant.now()))
+            } catch (w: StepWait) {
+                steps.save(running.copy(status = StepStatus.PENDING, detail = w.detail))
+                jdbc.update(
+                    "UPDATE jobs SET status = 'QUEUED', attempts = attempts - 1, locked_by = NULL, locked_at = NULL, run_after = ? WHERE id = ? AND locked_by = ?",
+                    ts(Instant.now() + w.retryIn), job.id, workerId,
+                )
+                return
             } catch (e: Exception) {
                 val reason = e.message ?: e.javaClass.simpleName
                 log.warn("job {} ({} {}) step '{}' failed: {}", job.id, job.kind, job.namespace, step.name, reason)
                 steps.save(running.copy(status = StepStatus.FAILED, error = reason, finishedAt = Instant.now()))
-                if (job.attempts < job.maxAttempts) retry(job, reason) else finish(job, JobStatus.FAILED, "${step.name}: $reason")
+                if (job.attempts < job.maxAttempts) {
+                    retry(job, reason)
+                } else {
+                    finish(job, JobStatus.FAILED, "${step.name}: $reason")
+                    runCatching { handler.failed(job, reason) }.onFailure { log.warn("job {} failure hook: {}", job.id, it.message) }
+                }
                 return
             }
         }
