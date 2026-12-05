@@ -30,6 +30,8 @@ subprojects {
             testClassesDirs = testSourceSet.output.classesDirs
             classpath = testSourceSet.runtimeClasspath
             useJUnitPlatform { includeTags("integration") }
+            // Name each integration test in the CI log, so a run shows they really ran.
+            testLogging { events("passed", "skipped", "failed") }
             // A module may have no integration tests yet; that is not a failure.
             failOnNoDiscoveredTests = false
             shouldRunAfter(tasks.named("test"))
