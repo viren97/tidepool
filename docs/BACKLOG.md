@@ -65,7 +65,7 @@ Actions CI, and locally only when Docker is available.
 - [x] E5b. Extend and delete jobs: TTL extension capped at `maxTtl`, namespace deletion guarded by the managed-by label (2026-12-05)
 - [x] E6a. REST API `/api/v1/envs*` (MVP.md §8): create, list, get, refresh, extend, delete as queued jobs (2026-12-05)
 - [x] E6b. REST API `/api/v1/services*` and env logs (MVP.md §8) (2026-12-05)
-- [ ] E7. Event bus + SSE endpoint `/api/v1/envs/{ns}/events`
+- [x] E7. Event bus + SSE endpoint `/api/v1/envs/{ns}/events` (2026-12-05)
 - [ ] E8. TTL reaper (`@Scheduled`), with expiring/expired events
 - [ ] E9. Off-hours scheduler: warn events, destroy with recipe saved, `SLEEPING_DESTROYED` state
 - [ ] E10. Recreate (manual + morning auto-recreate) from the saved recipe, `--latest` option

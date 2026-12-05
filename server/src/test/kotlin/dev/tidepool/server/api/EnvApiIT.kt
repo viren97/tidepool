@@ -117,4 +117,18 @@ class EnvApiIT(@Value("\${local.server.port}") private val port: Int) {
         assertTrue(mine.body().contains("lena-one") && !mine.body().contains("kiran-life"), mine.body())
         assertTrue(call("GET", "?owner=lena", null).body().contains("lena-one"))
     }
+
+    @Test
+    fun `events stream replays and then pushes`() {
+        call("POST", "", "nina", """{"services":[{"name":"web"}],"name":"nina-sse"}""")
+        val req = HttpRequest.newBuilder(URI.create("http://localhost:$port/api/v1/envs/nina-sse/events")).header("Accept", "text/event-stream").build()
+        val lines = http.send(req, HttpResponse.BodyHandlers.ofLines()).body().iterator()
+        fun nextEvent(): String {
+            while (true) { val l = lines.next(); if (l.startsWith("event:")) return l.removePrefix("event:") }
+        }
+        assertEquals("created", nextEvent())
+        state.event("nina-sse", "ready", "nina-sse ready")
+        assertEquals("ready", nextEvent())
+        assertEquals(404, call("GET", "/nina-ss/events").statusCode())
+    }
 }

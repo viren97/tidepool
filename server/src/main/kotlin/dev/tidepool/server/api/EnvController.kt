@@ -1,6 +1,9 @@
 package dev.tidepool.server.api
 
 import dev.tidepool.server.envs.CreateEnvRequest
+import dev.tidepool.server.envs.EnvEventBus
+import org.springframework.http.MediaType
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter
 import dev.tidepool.server.envs.EnvRequestException
 import dev.tidepool.server.envs.EnvService
 import dev.tidepool.server.envs.EnvView
@@ -29,7 +32,7 @@ data class ExtendRequest(val ttl: String? = null)
 /** `/api/v1/envs*` from MVP.md §8. Changes answer `202` with the queued job; progress comes from `GET` and events. */
 @RestController
 @RequestMapping("/api/v1/envs")
-class EnvController(private val envs: EnvService) {
+class EnvController(private val envs: EnvService, private val bus: EnvEventBus) {
 
     @PostMapping
     @ResponseStatus(HttpStatus.ACCEPTED)
@@ -42,6 +45,13 @@ class EnvController(private val envs: EnvService) {
 
     @GetMapping("/{ns}")
     fun get(@PathVariable ns: String): EnvView = envs.get(ns)
+
+    /** Server-sent events; a reconnecting client sends `Last-Event-ID` and gets only what it missed. */
+    @GetMapping("/{ns}/events", produces = [MediaType.TEXT_EVENT_STREAM_VALUE])
+    fun events(@PathVariable ns: String, @RequestHeader("Last-Event-ID", required = false) lastEventId: Long?): SseEmitter {
+        envs.get(ns) // 404 with a suggestion for unknown envs
+        return bus.subscribe(ns, lastEventId)
+    }
 
     @PostMapping("/{ns}/refresh")
     @ResponseStatus(HttpStatus.ACCEPTED)

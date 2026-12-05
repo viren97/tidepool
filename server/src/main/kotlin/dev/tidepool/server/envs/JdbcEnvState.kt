@@ -8,6 +8,7 @@ import dev.tidepool.server.store.EnvRepository
 import dev.tidepool.server.store.EnvStatus
 import dev.tidepool.server.store.EventRecord
 import dev.tidepool.server.store.EventRepository
+import org.springframework.context.ApplicationEventPublisher
 import org.springframework.dao.OptimisticLockingFailureException
 import tools.jackson.module.kotlin.readValue
 import java.time.Instant
@@ -17,6 +18,7 @@ open class JdbcEnvState(
     private val envs: EnvRepository,
     private val recipes: EnvRecipeRepository,
     private val events: EventRepository,
+    private val publisher: ApplicationEventPublisher? = null,
 ) : EnvState {
 
     override fun env(namespace: String): EnvRecord = envs.findById(namespace).orElseThrow { NoSuchElementException("No env $namespace") }
@@ -42,7 +44,8 @@ open class JdbcEnvState(
     }
 
     override fun event(namespace: String, type: String, message: String) {
-        events.save(EventRecord(namespace = namespace, type = type, message = message))
+        val saved = events.save(EventRecord(namespace = namespace, type = type, message = message))
+        publisher?.publishEvent(EnvEventPublished(saved))
     }
 
     override fun saveRecipe(namespace: String, recipe: Recipe) {

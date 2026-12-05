@@ -23,6 +23,7 @@ import dev.tidepool.server.api.ServiceCatalog
 import dev.tidepool.server.store.JobRepository
 import dev.tidepool.server.store.JobStepRepository
 import org.springframework.transaction.PlatformTransactionManager
+import org.springframework.context.ApplicationEventPublisher
 import org.springframework.transaction.support.TransactionTemplate
 import dev.tidepool.server.deployer.TideLabels
 import io.fabric8.kubernetes.api.model.DeletionPropagation
@@ -107,7 +108,11 @@ class EnvConfig {
     fun envDeployer(client: KubernetesClient, props: TidepoolProperties): EnvDeployer = Fabric8EnvDeployer(client, DeployerSettings(props.baseDomain))
 
     @Bean
-    fun envState(envs: EnvRepository, recipes: EnvRecipeRepository, events: EventRepository): EnvState = JdbcEnvState(envs, recipes, events)
+    fun envState(envs: EnvRepository, recipes: EnvRecipeRepository, events: EventRepository, publisher: ApplicationEventPublisher): EnvState =
+        JdbcEnvState(envs, recipes, events, publisher)
+
+    @Bean
+    fun envEventBus(events: EventRepository) = EnvEventBus(EventRepositoryHistory(events))
 
     @Bean
     fun serviceCatalog(props: GitHubProperties, tideFiles: TideFileSource, registry: ImageRegistry, builds: BuildTracker) =
