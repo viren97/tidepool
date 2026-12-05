@@ -41,7 +41,7 @@ Actions CI, and locally only when Docker is available.
 - [x] C2. NetworkPolicy builder: same-namespace + Traefik ingress only (2026-12-05)
 - [x] C3. Postgres builder: StatefulSet, Service, credentials Secret, one DB per service (init script) (2026-12-05)
 - [x] C4. Redis builder: Deployment + Service (2026-12-05)
-- [ ] C5. Kafka builder: single-node KRaft StatefulSet + Service + topic-creation Job
+- [x] C5. Kafka builder: single-node KRaft StatefulSet + Service + topic-creation Job (2026-12-05)
 - [ ] C6. Service builder: Deployment + Service from `tide.yaml` (rendered env, probes, resources, image pinned by digest)
 - [ ] C7. Migrate/seed Job builder
 - [ ] C8. Route builder: Traefik routes for `<svc>-<ns>.<baseDomain>`
