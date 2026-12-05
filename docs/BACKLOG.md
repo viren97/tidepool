@@ -38,7 +38,7 @@ Actions CI, and locally only when Docker is available.
 
 ## C. Deployer (fabric8 manifest builders)
 - [x] C1. Namespace builder: labels, annotations (owner, expires-at, services, schedule) + ResourceQuota + LimitRange (2026-12-05)
-- [ ] C2. NetworkPolicy builder: same-namespace + Traefik ingress only
+- [x] C2. NetworkPolicy builder: same-namespace + Traefik ingress only (2026-12-05)
 - [ ] C3. Postgres builder: StatefulSet, Service, credentials Secret, one DB per service (init script)
 - [ ] C4. Redis builder: Deployment + Service
 - [ ] C5. Kafka builder: single-node KRaft StatefulSet + Service + topic-creation Job
