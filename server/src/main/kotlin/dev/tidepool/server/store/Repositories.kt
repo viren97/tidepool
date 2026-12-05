@@ -33,4 +33,7 @@ interface JobStepRepository : ListCrudRepository<JobStepRecord, Long> {
 interface EventRepository : ListCrudRepository<EventRecord, Long> {
     /** For SSE: events after the last one a client saw (`Last-Event-ID`). */
     fun findByNamespaceAndIdGreaterThanOrderById(namespace: String, afterId: Long): List<EventRecord>
+
+    /** For SSE without `Last-Event-ID`: the most recent events, newest first. */
+    fun findTop50ByNamespaceOrderByIdDesc(namespace: String): List<EventRecord>
 }
