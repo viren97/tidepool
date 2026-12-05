@@ -67,3 +67,18 @@ variable "create_github_oidc_provider" {
   type        = bool
   default     = true
 }
+
+variable "hosted_zone" {
+  description = "Existing Route53 zone, e.g. acme.dev"
+  type        = string
+}
+
+variable "base_domain" {
+  description = "Env URLs live under it as <svc>-<namespace>.<base_domain>. Must be a subdomain of hosted_zone (its records are CNAMEs)"
+  type        = string
+}
+
+variable "traefik_chart_version" {
+  type    = string
+  default = "37.1.1"
+}
