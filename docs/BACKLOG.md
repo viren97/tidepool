@@ -46,7 +46,7 @@ Actions CI, and locally only when Docker is available.
 - [x] C7. Migrate/seed Job builder (2026-12-05)
 - [x] C8. Route builder: Traefik routes for `<svc>-<ns>.<baseDomain>` (2026-12-05)
 - [x] C9. Deployer orchestration: apply in order, wait for readiness, report step progress (unit tests with fabric8 mock server) (2026-12-05)
-- [ ] C10. Deployer integration test against k3s (Testcontainers, `integration` tag)
+- [x] C10. Deployer integration test against k3s (Testcontainers, `integration` tag) (2026-12-05)
 
 ## D. Integrations
 - [ ] D1. `ImageRegistry` interface + ECR implementation (`DescribeImages`, tag → digest) + fake for tests

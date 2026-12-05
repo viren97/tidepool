@@ -23,6 +23,9 @@ dependencies {
 
     testImplementation(libs.spring.boot.starter.test)
     testImplementation(libs.fabric8.server.mock)
+    // k3s for `integration` tests (versions from the Spring Boot BOM).
+    testImplementation(libs.testcontainers.k3s)
+    testImplementation(libs.testcontainers.junit)
     testRuntimeOnly(libs.junit.platform.launcher)
 }
 
