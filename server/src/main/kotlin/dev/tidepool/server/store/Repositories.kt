@@ -24,6 +24,7 @@ interface EnvRecipeRepository : ListCrudRepository<EnvRecipeRecord, String> {
 interface JobRepository : ListCrudRepository<JobRecord, Long> {
     fun findByNamespaceOrderByIdDesc(namespace: String): List<JobRecord>
     fun findByStatus(status: JobStatus): List<JobRecord>
+    fun existsByNamespaceAndKindAndStatusIn(namespace: String, kind: JobKind, statuses: Collection<JobStatus>): Boolean
 }
 
 interface JobStepRepository : ListCrudRepository<JobStepRecord, Long> {
@@ -36,4 +37,6 @@ interface EventRepository : ListCrudRepository<EventRecord, Long> {
 
     /** For SSE without `Last-Event-ID`: the most recent events, newest first. */
     fun findTop50ByNamespaceOrderByIdDesc(namespace: String): List<EventRecord>
+
+    fun existsByNamespaceAndTypeAndCreatedAtGreaterThanEqual(namespace: String, type: String, since: java.time.Instant): Boolean
 }
