@@ -14,6 +14,7 @@ import dev.tidepool.server.integrations.aws.ImageRegistry
 import dev.tidepool.server.integrations.github.BuildProgress
 import dev.tidepool.server.integrations.github.BuildTracker
 import dev.tidepool.server.jobs.JobHandler
+import dev.tidepool.server.jobs.PermanentJobFailure
 import dev.tidepool.server.jobs.StepWait
 import dev.tidepool.server.store.EnvStatus
 import dev.tidepool.server.store.JobKind
@@ -23,13 +24,15 @@ import java.time.Duration
 import java.util.concurrent.ConcurrentHashMap
 
 /** Something the user must fix; the message is shown as is. Not retried. */
-class EnvJobException(message: String) : RuntimeException(message)
+class EnvJobException(message: String) : PermanentJobFailure(message)
 
 /**
- * The CREATE job (MVP.md §4.2, backlog E4): `resolve` → `images` (with `WAITING_FOR_BUILD` while a
- * GitHub build runs) → `deploy` → `ready`. Each step can run again on a retry or after a restart.
+ * Jobs that (re)deploy an env (MVP.md §4.2, backlog E4/E5): CREATE, REFRESH and RECREATE share the steps
+ * `resolve` → `images` (with `WAITING_FOR_BUILD` while a GitHub build runs) → `deploy` → `ready`.
+ * Each step can run again on a retry or after a restart.
  */
-class CreateEnvHandler(
+class EnvDeployHandler(
+    override val kind: JobKind,
     private val tideFiles: TideFileSource,
     private val registry: ImageRegistry,
     private val builds: BuildTracker,
@@ -40,7 +43,12 @@ class CreateEnvHandler(
     private val clock: Clock = Clock.systemUTC(),
     private val buildPollInterval: Duration = Duration.ofSeconds(15),
 ) : JobHandler {
-    override val kind = JobKind.CREATE
+    init {
+        require(kind in setOf(JobKind.CREATE, JobKind.REFRESH, JobKind.RECREATE)) { "$kind is not a deploy job" }
+    }
+
+    /** REFRESH keeps the env usable while it runs: its status stays `UPDATING`. */
+    private val updating get() = kind == JobKind.REFRESH
 
     override fun steps(job: JobRecord) = listOf(RESOLVE, IMAGES, DEPLOY, READY)
 
@@ -49,12 +57,12 @@ class CreateEnvHandler(
         val ns = job.namespace
         return when (step) {
             RESOLVE -> {
-                state.setStatus(ns, EnvStatus.RESOLVING)
+                state.setStatus(ns, if (updating) EnvStatus.UPDATING else EnvStatus.RESOLVING)
                 resolve(params).joinToString(", ") { "${it.name}:${it.tag}" }
             }
             IMAGES -> images(job, params, resolve(params))
             DEPLOY -> deploy(job, params)
-            READY -> ready(job)
+            READY -> ready(job, params)
             else -> error("unknown step $step")
         }
     }
@@ -77,6 +85,10 @@ class CreateEnvHandler(
         val waiting = mutableListOf<String>()
         for (svc in services) {
             val tide = svc.tide
+            params.pinned[svc.name]?.let { pinned ->
+                images += ServiceImage(svc.name, svc.tag, pinned)
+                continue
+            }
             val digest = registry.digest(tide.image, svc.tag)
             val run = builds.findRun(tide.github.repo, tide.github.workflow, svc.tag)
             val progress = run?.let { builds.progress(tide.github.repo, it, clock.instant()) }
@@ -134,7 +146,8 @@ class CreateEnvHandler(
         val recipe = state.recipe(ns) ?: error("no recipe for $ns")
         val services = resolve(params)
         val env = state.env(ns)
-        state.setStatus(ns, EnvStatus.PROVISIONING)
+        state.setStatus(ns, if (updating) EnvStatus.UPDATING else EnvStatus.PROVISIONING)
+        if (params.resetData) deployer.resetData(ns)
         val request = DeployRequest(
             meta = EnvMeta(ns, env.owner, env.expiresAt, recipe.services, env.schedule, env.recreateMorning, env.keepUntil,
                 env.slackChannel?.let { c -> env.slackThreadTs?.let { "$c/$it" } }),
@@ -145,20 +158,37 @@ class CreateEnvHandler(
         )
         deployer.deploy(request) { p ->
             if (p.state == DeployProgress.State.STARTED) {
-                val status = if (p.step in setOf("namespace", "postgres", "kafka", "redis")) EnvStatus.PROVISIONING else EnvStatus.DEPLOYING
+                val status = when {
+                    updating -> EnvStatus.UPDATING
+                    p.step in setOf("namespace", "postgres", "kafka", "redis") -> EnvStatus.PROVISIONING
+                    else -> EnvStatus.DEPLOYING
+                }
                 state.setStatus(ns, status, p.step)
             }
         }
         return services.filter { it.tide.expose && it.tide.port != null }.joinToString(" ") { RouteManifests.url(it.name, ns, baseDomain) }
     }
 
-    private fun ready(job: JobRecord): String {
+    private fun ready(job: JobRecord, params: CreateEnvParams): String {
         val ns = job.namespace
-        val took = Duration.between(state.env(ns).createdAt, clock.instant())
         state.setStatus(ns, EnvStatus.READY)
-        val text = "$ns ready in ${took.toMinutes()}m${"%02d".format(took.toSecondsPart())}s"
-        state.event(ns, "ready", text)
+        val (type, text) = when (kind) {
+            JobKind.REFRESH -> "refreshed" to "$ns " + changes(params.previous, state.recipe(ns)?.services.orEmpty())
+            JobKind.RECREATE -> "recreated" to "$ns recreated, ready at ${clock.instant()}"
+            else -> {
+                val took = Duration.between(state.env(ns).createdAt, clock.instant())
+                "ready" to "$ns ready in ${took.toMinutes()}m${"%02d".format(took.toSecondsPart())}s"
+            }
+        }
+        state.event(ns, type, text)
         return text
+    }
+
+    /** `orders-api → sha-77aa001` style list of what a refresh changed (MVP.md §7). */
+    private fun changes(before: List<ServiceImage>, after: List<ServiceImage>): String {
+        val old = before.associateBy { it.name }
+        val changed = after.filter { old[it.name]?.digest != it.digest }
+        return if (changed.isEmpty()) "redeployed, no image changes" else changed.joinToString(", ") { "${it.name} → ${it.tag}@${it.digest.take(19)}" }
     }
 
     private fun newest(image: String): String {

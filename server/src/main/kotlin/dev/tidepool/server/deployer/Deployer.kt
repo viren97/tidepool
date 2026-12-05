@@ -101,7 +101,7 @@ class Deployer(
             val env = render(svc, request)
             val db = request.infra.postgres?.databases?.firstOrNull { it.service == svc.name }
             db?.let { MigrateJobManifests.job(ns, svc, it, digestOf(svc), env, settings.postgres.image) }?.let { job ->
-                step("${svc.name}: migrate", progress) { apply(job); await(job) }
+                step("${svc.name}: migrate", progress) { replaceJob(job); await(job) }
             }
             step(svc.name, progress, detail = "${svc.tag}@${digestOf(svc)}") {
                 ServiceManifests.all(ns, svc, digestOf(svc), env).forEach(::apply)
@@ -136,6 +136,13 @@ class Deployer(
     private fun hasReadiness(obj: HasMetadata) = obj.kind in setOf("StatefulSet", "Deployment")
 
     private fun apply(obj: HasMetadata) = applier.apply(client, obj)
+
+    /** A Job's pod template can't change, and a finished Job doesn't run again: delete the old one first. */
+    private fun replaceJob(job: Job) {
+        client.resource(job).withPropagationPolicy(io.fabric8.kubernetes.api.model.DeletionPropagation.BACKGROUND)
+            .withTimeout(1, TimeUnit.MINUTES).delete()
+        apply(job)
+    }
 
     private fun await(obj: HasMetadata) {
         try {

@@ -21,12 +21,19 @@ open class JdbcEnvState(
 
     override fun env(namespace: String): EnvRecord = envs.findById(namespace).orElseThrow { NoSuchElementException("No env $namespace") }
 
-    /** Retries once on an optimistic-lock conflict (e.g. an `extend` saved at the same moment). */
-    override fun setStatus(namespace: String, status: EnvStatus, detail: String?) {
+    override fun setStatus(namespace: String, status: EnvStatus, detail: String?) =
+        update(namespace) { it.copy(status = status, statusDetail = detail) }
+
+    override fun setExpiry(namespace: String, expiresAt: Instant) = update(namespace) { it.copy(expiresAt = expiresAt) }
+
+    override fun markDeleted(namespace: String) =
+        update(namespace) { it.copy(status = EnvStatus.DELETED, statusDetail = null, deletedAt = Instant.now()) }
+
+    /** Read-modify-write, retried once on an optimistic-lock conflict (another job saved the row at the same moment). */
+    private fun update(namespace: String, change: (EnvRecord) -> EnvRecord) {
         repeat(2) { attempt ->
             try {
-                val env = env(namespace)
-                envs.save(env.copy(status = status, statusDetail = detail, updatedAt = Instant.now()))
+                envs.save(change(env(namespace)).copy(updatedAt = Instant.now()))
                 return
             } catch (e: OptimisticLockingFailureException) {
                 if (attempt == 1) throw e

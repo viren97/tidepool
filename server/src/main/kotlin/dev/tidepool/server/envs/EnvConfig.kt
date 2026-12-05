@@ -16,6 +16,11 @@ import dev.tidepool.server.integrations.github.Hub4jBuildSource
 import dev.tidepool.server.store.EnvRecipeRepository
 import dev.tidepool.server.store.EnvRepository
 import dev.tidepool.server.store.EventRepository
+import dev.tidepool.server.store.JobKind
+import dev.tidepool.server.deployer.TideLabels
+import io.fabric8.kubernetes.api.model.DeletionPropagation
+import java.time.Duration
+import java.util.concurrent.TimeUnit
 import io.fabric8.kubernetes.client.KubernetesClient
 import io.fabric8.kubernetes.client.KubernetesClientBuilder
 import org.kohsuke.github.GitHub
@@ -36,8 +41,17 @@ data class TidepoolProperties(
     /** e.g. `tide.acme.dev`. */
     val baseDomain: String = "tide.localhost",
     val aws: Aws = Aws(),
+    val defaults: Defaults = Defaults(),
 ) {
     data class Aws(val region: String = "ap-south-1")
+
+    /** MVP.md §6.5 `defaults`. */
+    data class Defaults(
+        val ttl: Duration = Duration.ofHours(24),
+        val maxTtl: Duration = Duration.ofHours(168),
+        val maxEnvsPerUser: Int = 3,
+        val maxEnvs: Int = 30,
+    )
 }
 
 /**
@@ -85,6 +99,28 @@ class EnvConfig {
     fun envState(envs: EnvRepository, recipes: EnvRecipeRepository, events: EventRepository): EnvState = JdbcEnvState(envs, recipes, events)
 
     @Bean
+    fun refreshEnvHandler(
+        tideFiles: TideFileSource,
+        registry: ImageRegistry,
+        builds: BuildTracker,
+        dispatcher: BuildDispatcher,
+        deployer: EnvDeployer,
+        state: EnvState,
+        props: TidepoolProperties,
+    ) = EnvDeployHandler(JobKind.REFRESH, tideFiles, registry, builds, dispatcher, deployer, state, props.baseDomain)
+
+    @Bean
+    fun recreateEnvHandler(
+        tideFiles: TideFileSource,
+        registry: ImageRegistry,
+        builds: BuildTracker,
+        dispatcher: BuildDispatcher,
+        deployer: EnvDeployer,
+        state: EnvState,
+        props: TidepoolProperties,
+    ) = EnvDeployHandler(JobKind.RECREATE, tideFiles, registry, builds, dispatcher, deployer, state, props.baseDomain)
+
+    @Bean
     fun createEnvHandler(
         tideFiles: TideFileSource,
         registry: ImageRegistry,
@@ -93,7 +129,7 @@ class EnvConfig {
         deployer: EnvDeployer,
         state: EnvState,
         props: TidepoolProperties,
-    ) = CreateEnvHandler(tideFiles, registry, builds, dispatcher, deployer, state, props.baseDomain)
+    ) = EnvDeployHandler(JobKind.CREATE, tideFiles, registry, builds, dispatcher, deployer, state, props.baseDomain)
 }
 
 /** [EnvDeployer] with the fabric8 [Deployer]. The Postgres password is kept in the env's own Secret. */
@@ -109,5 +145,24 @@ class Fabric8EnvDeployer(private val client: KubernetesClient, settings: Deploye
             ?.data?.get(PostgresManifests.PASSWORD_KEY)
         if (existing != null) return Base64.getDecoder().decode(existing).decodeToString()
         return ByteArray(18).also(random::nextBytes).let { Base64.getUrlEncoder().withoutPadding().encodeToString(it) }
+    }
+
+    /** Postgres keeps its data on the StatefulSet's volume: remove both; the next deploy re-creates them empty. */
+    override fun resetData(namespace: String) {
+        client.apps().statefulSets().inNamespace(namespace).withName(PostgresManifests.NAME)
+            .withPropagationPolicy(DeletionPropagation.FOREGROUND).withTimeout(2, TimeUnit.MINUTES).delete()
+        client.persistentVolumeClaims().inNamespace(namespace).withLabel(TideLabels.MANAGED_BY, TideLabels.MANAGED_BY_VALUE).delete()
+    }
+
+    override fun deleteNamespace(namespace: String) {
+        val ns = client.namespaces().withName(namespace).get() ?: return
+        require(ns.metadata.labels?.get(TideLabels.MANAGED_BY) == TideLabels.MANAGED_BY_VALUE) {
+            "Namespace $namespace wasn't created by Tidepool; not deleting it"
+        }
+        client.namespaces().withName(namespace).withTimeout(5, TimeUnit.MINUTES).delete()
+    }
+
+    override fun annotate(namespace: String, annotations: Map<String, String>) {
+        client.namespaces().withName(namespace).edit { ns -> ns.also { it.metadata.annotations = (it.metadata.annotations ?: emptyMap()) + annotations } }
     }
 }
