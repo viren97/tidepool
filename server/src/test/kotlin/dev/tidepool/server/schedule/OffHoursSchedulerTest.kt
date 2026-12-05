@@ -130,5 +130,11 @@ class OffHoursSchedulerTest {
         assertThrows<IllegalArgumentException> {
             ScheduleProperties(definitions = mapOf("office-ist" to ScheduleProperties.Definition(offHours = "sleep"))).toSettings()
         }
+        val weekend = ScheduleProperties.Definition(workingHours = ScheduleProperties.WorkingHours(days = listOf("SAT", "sunday")))
+        assertEquals(setOf(java.time.DayOfWeek.SATURDAY, java.time.DayOfWeek.SUNDAY),
+            ScheduleProperties(default = "w", definitions = mapOf("w" to weekend)).toSettings().get("w")!!.days)
+        assertThrows<IllegalArgumentException> {
+            ScheduleProperties(default = "w", definitions = mapOf("w" to ScheduleProperties.Definition(workingHours = ScheduleProperties.WorkingHours(listOf("MO"))))).toSettings()
+        }
     }
 }

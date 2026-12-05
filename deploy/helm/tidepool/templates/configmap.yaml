@@ -1,0 +1,40 @@
+# Spring config for the server. The secrets' JSON (fetched at pod start into /secrets) is imported as YAML,
+# so their fields (host, password, appId, ...) can be referenced below.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: tidepool-server
+  labels:
+    {{- include "tidepool.labels" . | nindent 4 }}
+data:
+  application.yaml: |
+    spring:
+      config:
+        import:
+          - optional:file:/secrets/rds.json[.yaml]
+          - optional:file:/secrets/github.json[.yaml]
+          - optional:file:/secrets/slack.json[.yaml]
+      datasource:
+        url: jdbc:postgresql://${host}:${port}/${dbname}
+        username: ${username}
+        password: ${password}
+    tidepool:
+      base-domain: {{ .Values.baseDomain | quote }}
+      aws:
+        region: {{ .Values.aws.region | quote }}
+      github:
+        app-id: ${appId:}
+        installation-id: ${installationId:0}
+        private-key: ${privateKey:}
+        webhook-secret: ${webhookSecret:}
+        services: {{ .Values.github.services | toJson }}
+      defaults:
+        ttl: {{ .Values.defaults.ttl | quote }}
+        max-ttl: {{ .Values.defaults.maxTtl | quote }}
+        max-envs-per-user: {{ .Values.defaults.maxEnvsPerUser }}
+        max-envs: {{ .Values.defaults.maxEnvs }}
+      admins: {{ .Values.admins | toJson }}
+      {{- with .Values.schedules }}
+      schedules:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
