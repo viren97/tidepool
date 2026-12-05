@@ -50,3 +50,10 @@ sourceSets {
         resources.srcDir(project(":core").file("src/test/resources"))
     }
 }
+
+// The `tidepool-server` image (MVP.md §9), built with Cloud Native Buildpacks, no Dockerfile:
+// ./gradlew :server:bootBuildImage -PimageName=<acct>.dkr.ecr.<region>.amazonaws.com/tidepool-server:<tag>
+tasks.bootBuildImage {
+    imageName.set(providers.gradleProperty("imageName").orElse("tidepool-server:${project.version}"))
+}
+

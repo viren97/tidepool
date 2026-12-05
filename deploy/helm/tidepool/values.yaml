@@ -1,0 +1,56 @@
+# Defaults. Copy values.example.yaml for an install (MVP.md §6.5).
+
+image:
+  # Built with `./gradlew :server:bootBuildImage -PimageName=...` and pushed to ECR.
+  repository: <acct>.dkr.ecr.ap-south-1.amazonaws.com/tidepool-server
+  tag: "0.1.0"
+  pullPolicy: IfNotPresent
+
+replicas: 1
+
+resources:
+  requests: { cpu: 250m, memory: 768Mi }
+  limits: { memory: 1Gi }
+
+# Must match the Pod Identity association Terraform creates (namespace tidepool, service account tidepool-server).
+serviceAccount:
+  name: tidepool-server
+
+# Image that copies the secrets below into the pod at start (uses the pod's Pod Identity role).
+secretsInitImage: public.ecr.aws/aws-cli/aws-cli:2.27.50
+
+baseDomain: tide.example.dev
+
+aws:
+  region: ap-south-1
+  rdsSecret: tidepool/rds
+
+github:
+  secret: tidepool/github
+  services: []
+
+slack:
+  secret: tidepool/slack
+  statusChannel: "#tidepool-status"
+  allowedChannels: []
+  allowedEmailDomains: []
+
+defaults:
+  ttl: 24h
+  maxTtl: 168h
+  maxEnvsPerUser: 3
+  maxEnvs: 30
+  quota: { cpu: "4", memory: 8Gi }
+
+# Empty: the server's built-in office-ist and always-on schedules.
+schedules: {}
+
+admins: []
+
+ingress:
+  enabled: true
+  className: traefik
+  # Only the GitHub webhook (HMAC-verified) is public until the UI login (backlog F1) protects the rest:
+  # the REST API trusts the X-Tidepool-User header.
+  paths:
+    - /api/github/webhook
