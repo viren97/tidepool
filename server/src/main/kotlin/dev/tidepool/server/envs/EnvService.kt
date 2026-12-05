@@ -4,6 +4,7 @@ import dev.tidepool.core.command.CommandParser
 import dev.tidepool.core.command.Suggestions
 import dev.tidepool.core.env.NamespaceNames
 import dev.tidepool.core.resolve.RequestedService
+import dev.tidepool.core.schedule.ScheduleSettings
 import dev.tidepool.core.tide.DataMode
 import dev.tidepool.server.deployer.ServiceImage
 import dev.tidepool.server.store.EnvRecord
@@ -71,12 +72,16 @@ class EnvService(
     private val state: EnvState,
     private val tx: TransactionTemplate,
     private val props: TidepoolProperties,
+    private val schedules: ScheduleSettings,
     private val clock: Clock = Clock.systemUTC(),
 ) {
     fun create(user: String, req: CreateEnvRequest): QueuedJob {
         if (req.services.isEmpty()) bad("Name at least one service")
         val ttl = req.ttl?.let(::duration) ?: props.defaults.ttl
         if (ttl > props.defaults.maxTtl) bad("--ttl can be at most ${props.defaults.maxTtl.toHours()}h")
+        if (req.schedule != null && schedules.get(req.schedule) == null) {
+            bad("Unknown schedule \"${req.schedule}\". Schedules: ${schedules.definitions.keys.sorted().joinToString(", ")}")
+        }
         val data = req.data?.let { mode -> DataMode.entries.find { it.name.equals(mode, ignoreCase = true) } ?: bad("--data must be empty or seed") }
         return tx.execute {
             val ns = req.name?.let { name ->
@@ -95,7 +100,7 @@ class EnvService(
             val previous = envs.findById(ns).orElse(null)
             envs.save(
                 EnvRecord(
-                    namespace = ns, owner = user, schedule = req.schedule ?: props.defaults.schedule, recreateMorning = req.recreateMorning,
+                    namespace = ns, owner = user, schedule = req.schedule ?: schedules.default, recreateMorning = req.recreateMorning,
                     expiresAt = now + ttl, createdAt = now, updatedAt = now, version = previous?.version,
                 ),
             )

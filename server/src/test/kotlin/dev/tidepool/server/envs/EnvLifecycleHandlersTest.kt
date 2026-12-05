@@ -106,4 +106,16 @@ class EnvLifecycleHandlersTest {
         assertEquals(EnvStatus.FAILED, state.env.status)
         assertEquals("failed" to "orders-pr-42 failed at DELETING: timeout", state.events.last())
     }
+
+    @Test
+    fun `sleep deletes the namespace but keeps the env, and says when it comes back`() {
+        val h = SleepEnvHandler(state, deployer)
+        val recreateAt = Instant.parse("2026-12-07T03:15:00Z") // 08:45 IST
+        val job = JobRecord(id = 3, namespace = "orders-pr-42", kind = JobKind.SLEEP,
+            params = dev.tidepool.server.schedule.SleepParams(recreateAt, "Asia/Kolkata").toJson())
+        assertEquals("orders-pr-42 destroyed for the night, recipe saved, auto-recreate 08:45 IST", h.run(job, "sleep"))
+        assertEquals(EnvStatus.SLEEPING_DESTROYED, state.env.status)
+        assertEquals(listOf("delete orders-pr-42"), deployer.calls)
+        assertEquals("already asleep or gone", h.run(job, "sleep"))
+    }
 }

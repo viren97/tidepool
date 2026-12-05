@@ -67,7 +67,7 @@ Actions CI, and locally only when Docker is available.
 - [x] E6b. REST API `/api/v1/services*` and env logs (MVP.md §8) (2026-12-05)
 - [x] E7. Event bus + SSE endpoint `/api/v1/envs/{ns}/events` (2026-12-05)
 - [x] E8. TTL reaper (`@Scheduled`), with expiring/expired events (2026-12-05)
-- [ ] E9. Off-hours scheduler: warn events, destroy with recipe saved, `SLEEPING_DESTROYED` state
+- [x] E9. Off-hours scheduler: warn events, destroy with recipe saved, `SLEEPING_DESTROYED` state (2026-12-05)
 - [ ] E10. Recreate (manual + morning auto-recreate) from the saved recipe, `--latest` option
 - [ ] E11. Reconciler: Tidepool-labelled namespaces vs DB, flag orphans
 - [ ] E12. Quotas: per-user and cluster-wide env limits, clear errors
