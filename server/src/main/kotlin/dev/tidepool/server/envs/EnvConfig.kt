@@ -17,6 +17,7 @@ import dev.tidepool.server.store.EnvRecipeRepository
 import dev.tidepool.server.store.EnvRepository
 import dev.tidepool.server.store.EventRepository
 import dev.tidepool.server.store.JobKind
+import dev.tidepool.server.jobs.JobProperties
 import dev.tidepool.server.api.Fabric8PodLogs
 import dev.tidepool.server.api.PodLogs
 import dev.tidepool.server.api.ServiceCatalog
@@ -110,6 +111,10 @@ class EnvConfig {
     @Bean
     fun envState(envs: EnvRepository, recipes: EnvRecipeRepository, events: EventRepository, publisher: ApplicationEventPublisher): EnvState =
         JdbcEnvState(envs, recipes, events, publisher)
+
+    @Bean
+    fun ttlReaper(envs: EnvRepository, jobs: JobRepository, events: EventRepository, state: EnvState, jobProps: JobProperties) =
+        TtlReaper(JdbcReaperStore(envs, jobs, events), state, jobProps)
 
     @Bean
     fun envEventBus(events: EventRepository) = EnvEventBus(EventRepositoryHistory(events))
