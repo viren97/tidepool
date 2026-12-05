@@ -17,6 +17,10 @@ dependencies {
     implementation(libs.spring.boot.starter.webmvc)
     implementation(libs.spring.boot.starter.actuator)
     implementation(libs.kotlin.reflect)
+    // Tidepool's own state (MVP.md §9): Postgres (RDS) + Flyway.
+    implementation(libs.spring.boot.starter.flyway)
+    implementation(libs.flyway.postgresql)
+    runtimeOnly(libs.postgresql)
     // Deployer (MVP.md §9): typed manifests, server-side apply, watches, logs.
     implementation(platform(libs.fabric8.bom))
     implementation(libs.fabric8.client)
@@ -31,6 +35,8 @@ dependencies {
     // k3s for `integration` tests (versions from the Spring Boot BOM).
     testImplementation(libs.testcontainers.k3s)
     testImplementation(libs.testcontainers.junit)
+    testImplementation(libs.testcontainers.postgresql)
+    testImplementation(libs.spring.boot.testcontainers)
     testRuntimeOnly(libs.junit.platform.launcher)
 }
 

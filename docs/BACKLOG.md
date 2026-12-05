@@ -56,7 +56,7 @@ Actions CI, and locally only when Docker is available.
 - [x] D5. GitHub webhook endpoint with HMAC verification for `workflow_run` / `workflow_job` (2026-12-05)
 
 ## E. Server (state, jobs, API)
-- [ ] E1. Flyway schema: `envs`, `env_recipes`, `jobs`, `job_steps`, `events`
+- [x] E1. Flyway schema: `envs`, `env_recipes`, `jobs`, `job_steps`, `events` (2026-12-05)
 - [ ] E2. Spring Data JDBC repositories + Testcontainers Postgres test
 - [ ] E3. Job runner: claim with `FOR UPDATE SKIP LOCKED`, virtual-thread executor, retries, resume after restart
 - [ ] E4. Create-env job: resolve → check images → wait for build → provision → deploy → ready
