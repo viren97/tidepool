@@ -7,6 +7,8 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.beans.factory.annotation.Value
+import dev.tidepool.server.support.PostgresTestConfig
+import org.junit.jupiter.api.Tag
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.test.context.TestConfiguration
 import org.springframework.context.annotation.Import
@@ -17,7 +19,8 @@ import java.net.http.HttpRequest
 import java.net.http.HttpResponse
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = ["tidepool.github.webhook-secret=test-secret"])
-@Import(GitHubWebhookTest.Capture::class)
+@Import(GitHubWebhookTest.Capture::class, PostgresTestConfig::class)
+@Tag("integration")
 class GitHubWebhookTest(@Value("\${local.server.port}") private val port: Int) {
 
     @TestConfiguration
