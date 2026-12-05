@@ -17,6 +17,9 @@ dependencies {
     implementation(libs.spring.boot.starter.webmvc)
     implementation(libs.spring.boot.starter.actuator)
     implementation(libs.kotlin.reflect)
+    // Deployer (MVP.md §9): typed manifests, server-side apply, watches, logs.
+    implementation(platform(libs.fabric8.bom))
+    implementation(libs.fabric8.client)
 
     testImplementation(libs.spring.boot.starter.test)
     testRuntimeOnly(libs.junit.platform.launcher)
