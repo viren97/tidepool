@@ -20,6 +20,9 @@ dependencies {
     // Deployer (MVP.md §9): typed manifests, server-side apply, watches, logs.
     implementation(platform(libs.fabric8.bom))
     implementation(libs.fabric8.client)
+    // AWS (MVP.md §9): ECR for image tags and digests.
+    implementation(platform(libs.aws.bom))
+    implementation(libs.aws.ecr)
 
     testImplementation(libs.spring.boot.starter.test)
     testImplementation(libs.fabric8.server.mock)

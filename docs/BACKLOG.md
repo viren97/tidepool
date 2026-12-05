@@ -49,7 +49,7 @@ Actions CI, and locally only when Docker is available.
 - [x] C10. Deployer integration test against k3s (Testcontainers, `integration` tag) (2026-12-05)
 
 ## D. Integrations
-- [ ] D1. `ImageRegistry` interface + ECR implementation (`DescribeImages`, tag → digest) + fake for tests
+- [x] D1. `ImageRegistry` interface + ECR implementation (`DescribeImages`, tag → digest) + fake for tests (2026-12-05)
 - [ ] D2. GitHub App auth: JWT → installation token, cached and refreshed
 - [ ] D3. GitHub builds: find the run for a tag/PR/branch (`tidepool.tag=` run name), read jobs and steps → progress model
 - [ ] D4. GitHub `workflow_dispatch` for `--build` + reading `tide.yaml` at a commit
