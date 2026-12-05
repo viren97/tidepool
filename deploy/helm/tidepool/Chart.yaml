@@ -1,6 +1,0 @@
-apiVersion: v2
-name: tidepool
-description: Tidepool server (one-command test environments on EKS)
-type: application
-version: 0.1.0
-appVersion: "0.1.0"

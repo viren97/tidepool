@@ -33,8 +33,7 @@ data class ScheduleProperties(
     )
 
     data class WorkingHours(
-        /** `MON` … `SUN` as in MVP.md §3.5, or full names. */
-        val days: List<String> = listOf("MON", "TUE", "WED", "THU", "FRI"),
+        val days: List<DayOfWeek> = listOf(DayOfWeek.MONDAY, DayOfWeek.TUESDAY, DayOfWeek.WEDNESDAY, DayOfWeek.THURSDAY, DayOfWeek.FRIDAY),
         val start: LocalTime = LocalTime.of(9, 0),
         val end: LocalTime = LocalTime.of(20, 0),
     )
@@ -45,7 +44,7 @@ data class ScheduleProperties(
             ScheduleDefinition(
                 name = name,
                 timezone = d.timezone.takeUnless { it == "requester" }?.let(ZoneId::of),
-                days = d.workingHours.days.map { day(name, it) }.toSet(),
+                days = d.workingHours.days.toSet(),
                 start = d.workingHours.start,
                 end = d.workingHours.end,
                 offHours = when (d.offHours.lowercase()) {
@@ -61,8 +60,4 @@ data class ScheduleProperties(
         allowKeepTonight = allowKeepTonight,
         maxKeepsPerUserPerWeek = maxKeepsPerUserPerWeek,
     )
-
-    private fun day(schedule: String, text: String): DayOfWeek =
-        DayOfWeek.entries.firstOrNull { text.length >= 3 && it.name.startsWith(text.uppercase()) }
-            ?: throw IllegalArgumentException("tidepool.schedules.definitions.$schedule.working-hours.days: \"$text\" isn't a day (MON … SUN)")
 }
