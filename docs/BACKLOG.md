@@ -94,7 +94,7 @@ Actions CI, and locally only when Docker is available.
 - [ ] H4. Terraform: Route53 + ACM wildcard + Traefik behind NLB
 - [ ] H5. Terraform: RDS Postgres + Secrets Manager entries + `tidepool-server` and `tidepool-viewers` roles
 - [ ] H6. Helm chart `deploy/helm/tidepool` + server image via `bootBuildImage`
-- [ ] H7. `terraform validate` + `helm lint` steps in CI
+- [x] H7. `terraform validate` + `helm lint` steps in CI (2026-12-05)
 
 ## I. Examples (`tidepool-examples` repo)
 - [ ] I1. `payments-api`: Spring Boot skeleton, Postgres + Kafka consumer/producer, `tide.yaml`

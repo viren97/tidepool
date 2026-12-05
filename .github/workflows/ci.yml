@@ -44,3 +44,45 @@ jobs:
           name: test-reports
           path: "**/build/reports/tests/"
           retention-days: 7
+
+  # Infra files are written and checked here, never applied by automation (backlog H7).
+  infra:
+    name: Infra checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out
+        uses: actions/checkout@v5
+
+      - name: Lint workflows (actionlint)
+        run: |
+          bash <(curl -sSfL https://raw.githubusercontent.com/rhysd/actionlint/v1.7.7/scripts/download-actionlint.bash) 1.7.7
+          ./actionlint -color
+
+      - name: Set up Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_wrapper: false
+
+      # `init -backend=false` downloads providers and modules only: no state, no AWS credentials.
+      - name: Terraform fmt and validate
+        run: |
+          if [ ! -d deploy/terraform ]; then echo "no Terraform yet"; exit 0; fi
+          terraform fmt -check -recursive -diff deploy/terraform
+          for dir in $(find deploy/terraform -name '*.tf' -exec dirname {} \; | sort -u); do
+            echo "::group::$dir"
+            terraform -chdir="$dir" init -backend=false -input=false
+            terraform -chdir="$dir" validate
+            echo "::endgroup::"
+          done
+
+      - name: Set up Helm
+        uses: azure/setup-helm@v4
+
+      - name: Helm lint and render
+        run: |
+          chart=deploy/helm/tidepool
+          if [ ! -d "$chart" ]; then echo "no Helm chart yet"; exit 0; fi
+          helm lint "$chart" -f "$chart/values.example.yaml"
+          helm template tidepool "$chart" -n tidepool -f "$chart/values.example.yaml" > /dev/null
+
