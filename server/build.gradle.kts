@@ -24,3 +24,10 @@ dependencies {
     testImplementation(libs.spring.boot.starter.test)
     testRuntimeOnly(libs.junit.platform.launcher)
 }
+
+// Tests here reuse core's sample tide.yaml fixtures (fixtures/tide/*.yaml).
+sourceSets {
+    test {
+        resources.srcDir(project(":core").file("src/test/resources"))
+    }
+}
