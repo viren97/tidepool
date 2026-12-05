@@ -92,7 +92,7 @@ Actions CI, and locally only when Docker is available.
 - [x] H2. Terraform: VPC + EKS (managed node group, Cluster Autoscaler, EBS CSI, Pod Identity) (2026-12-05)
 - [x] H3. Terraform: ECR repos + lifecycle rules + GitHub OIDC role `github-ecr-push` (2026-12-05)
 - [x] H4. Terraform: Route53 + ACM wildcard + Traefik behind NLB (2026-12-05)
-- [ ] H5. Terraform: RDS Postgres + Secrets Manager entries + `tidepool-server` and `tidepool-viewers` roles
+- [x] H5. Terraform: RDS Postgres + Secrets Manager entries + `tidepool-server` and `tidepool-viewers` roles (2026-12-05)
 - [ ] H6. Helm chart `deploy/helm/tidepool` + server image via `bootBuildImage`
 - [x] H7. `terraform validate` + `helm lint` steps in CI (2026-12-05)
 
