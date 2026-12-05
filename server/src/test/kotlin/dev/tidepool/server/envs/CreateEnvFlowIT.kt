@@ -50,6 +50,9 @@ class CreateEnvFlowIT @Autowired constructor(
         val requests = mutableListOf<DeployRequest>()
         override fun deploy(request: DeployRequest, progress: (DeployProgress) -> Unit) { requests += request }
         override fun postgresPassword(namespace: String) = "pw"
+        override fun resetData(namespace: String) {}
+        override fun deleteNamespace(namespace: String) {}
+        override fun annotate(namespace: String, annotations: Map<String, String>) {}
     }
 
     @TestConfiguration

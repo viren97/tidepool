@@ -27,7 +27,7 @@ import java.time.Duration
 import java.time.Instant
 import java.time.ZoneOffset
 
-class CreateEnvHandlerTest {
+class EnvDeployHandlerTest {
 
     private val t0 = Instant.parse("2026-12-05T10:00:00Z")
     private var now = t0
@@ -69,20 +69,26 @@ class CreateEnvHandlerTest {
         override fun event(namespace: String, type: String, message: String) { events += type to message }
         override fun saveRecipe(namespace: String, recipe: Recipe) { this.recipe = recipe }
         override fun recipe(namespace: String) = recipe
+        override fun setExpiry(namespace: String, expiresAt: Instant) { env = env.copy(expiresAt = expiresAt) }
+        override fun markDeleted(namespace: String) { setStatus(namespace, EnvStatus.DELETED, null) }
     }
 
     private val state = MemState(EnvRecord(namespace = "orders-pr-42", owner = "asha", schedule = "office-ist", expiresAt = t0.plusSeconds(86400), createdAt = t0))
 
     private val deployed = mutableListOf<DeployRequest>()
+    private val resets = mutableListOf<String>()
     private val deployer = object : EnvDeployer {
         override fun deploy(request: DeployRequest, progress: (DeployProgress) -> Unit) {
             deployed += request
             listOf("namespace", "postgres", "orders-api").forEach { progress(DeployProgress(it, DeployProgress.State.STARTED)) }
         }
         override fun postgresPassword(namespace: String) = "pw"
+        override fun resetData(namespace: String) { resets += namespace }
+        override fun deleteNamespace(namespace: String) {}
+        override fun annotate(namespace: String, annotations: Map<String, String>) {}
     }
 
-    private val handler = CreateEnvHandler(files, registry, BuildTracker(source), { repo, _, tag -> dispatched += "$repo:$tag" },
+    private val handler = EnvDeployHandler(JobKind.CREATE, files, registry, BuildTracker(source), { repo, _, tag -> dispatched += "$repo:$tag" },
         deployer, state, "tide.acme.dev", clock)
 
     private fun job(vararg services: RequestedService, build: Boolean = false, wait: Boolean = false, data: DataMode? = null) =
@@ -185,5 +191,62 @@ class CreateEnvHandlerTest {
     fun `params round trip as json`() {
         val p = CreateEnvParams(listOf(RequestedService("web"), RequestedService("orders-api", "pr-42")), DataMode.SEED, build = true)
         assertEquals(p, CreateEnvParams.fromJson(p.toJson()))
+    }
+
+    private fun handler(kind: JobKind) = EnvDeployHandler(kind, files, registry, BuildTracker(source), { _, _, _ -> },
+        deployer, state, "tide.acme.dev", clock)
+
+    private fun runAll(kind: JobKind, params: CreateEnvParams): List<String?> {
+        val h = handler(kind)
+        val j = JobRecord(id = 2, namespace = "orders-pr-42", kind = kind, startedAt = t0, params = params.toJson())
+        return h.steps(j).map { h.run(j, it) }
+    }
+
+    @Test
+    fun `refresh picks up a moved tag, resets data on request and reports what changed`() {
+        now = t0.plusSeconds(365)
+        runAll(job(RequestedService("web")))
+        state.statuses.clear()
+        registry.push(image("web"), "main", "sha256:w2")
+
+        val text = runAll(JobKind.REFRESH, state.recipe!!.refresh(emptyList(), resetData = true, build = false)).last()
+
+        assertEquals("orders-pr-42 web → main@sha256:w2", text)
+        assertEquals(listOf(EnvStatus.UPDATING, EnvStatus.READY), state.statuses)
+        assertEquals(listOf("orders-pr-42"), resets)
+        assertEquals("sha256:w2", deployed.last().digests["web"])
+        assertEquals("refreshed" to text, state.events.last())
+    }
+
+    @Test
+    fun `refresh with a new tag for one service`() {
+        now = t0.plusSeconds(365)
+        runAll(job(RequestedService("web")))
+        registry.push(image("orders-api"), "pr-43", "sha256:o43")
+
+        val params = state.recipe!!.refresh(listOf(RequestedService("orders-api", "pr-43")), resetData = false, build = false)
+        val text = runAll(JobKind.REFRESH, params).last()
+
+        assertEquals("orders-pr-42 orders-api → pr-43@sha256:o43", text)
+        assertTrue(resets.isEmpty())
+    }
+
+    @Test
+    fun `recreate uses the saved digests unless asked for the latest`() {
+        now = t0.plusSeconds(365)
+        runAll(job(RequestedService("web")))
+        registry.push(image("web"), "main", "sha256:w2")
+
+        runAll(JobKind.RECREATE, state.recipe!!.recreate(latest = false))
+        assertEquals("sha256:w", deployed.last().digests["web"])
+        assertEquals("recreated", state.events.last().first)
+
+        runAll(JobKind.RECREATE, state.recipe!!.recreate(latest = true))
+        assertEquals("sha256:w2", deployed.last().digests["web"])
+    }
+
+    @Test
+    fun `only deploy kinds are accepted`() {
+        assertThrows<IllegalArgumentException> { handler(JobKind.EXTEND) }
     }
 }

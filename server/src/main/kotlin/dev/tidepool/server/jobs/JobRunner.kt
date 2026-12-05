@@ -45,6 +45,9 @@ interface JobHandler {
     fun failed(job: JobRecord, reason: String) {}
 }
 
+/** A failure that retrying won't fix (bad input, a failed build): the job fails at once. */
+open class PermanentJobFailure(message: String) : RuntimeException(message)
+
 /** Thrown by a step that can't finish yet (e.g. an image build is running): the job is re-queued without using an attempt. */
 class StepWait(val retryIn: Duration, val detail: String) : RuntimeException(detail)
 
@@ -136,7 +139,7 @@ class JobRunner(
                 val reason = e.message ?: e.javaClass.simpleName
                 log.warn("job {} ({} {}) step '{}' failed: {}", job.id, job.kind, job.namespace, step.name, reason)
                 steps.save(running.copy(status = StepStatus.FAILED, error = reason, finishedAt = Instant.now()))
-                if (job.attempts < job.maxAttempts) {
+                if (e !is PermanentJobFailure && job.attempts < job.maxAttempts) {
                     retry(job, reason)
                 } else {
                     finish(job, JobStatus.FAILED, "${step.name}: $reason")
