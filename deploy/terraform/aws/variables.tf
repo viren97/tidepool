@@ -82,3 +82,20 @@ variable "traefik_chart_version" {
   type    = string
   default = "37.1.1"
 }
+
+variable "rds_instance_class" {
+  description = "Tidepool's own state is small (MVP.md §2)"
+  type        = string
+  default     = "db.t4g.micro"
+}
+
+variable "rds_engine_version" {
+  type    = string
+  default = "17"
+}
+
+variable "viewer_principals" {
+  description = "IAM principals allowed to assume tidepool-viewers; empty means any principal in this account allowed by its own IAM policy"
+  type        = list(string)
+  default     = []
+}

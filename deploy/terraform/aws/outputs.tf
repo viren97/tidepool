@@ -31,3 +31,16 @@ output "nlb_hostname" {
 output "certificate_arn" {
   value = aws_acm_certificate_validation.wildcard.certificate_arn
 }
+
+output "rds_endpoint" {
+  value = aws_db_instance.tidepool.endpoint
+}
+
+output "tidepool_server_role_arn" {
+  value = aws_iam_role.tidepool_server.arn
+}
+
+output "viewers_role_arn" {
+  description = "Assume it, then `aws eks update-kubeconfig` for read-only kubectl (MVP.md §3.4)"
+  value       = aws_iam_role.viewers.arn
+}
