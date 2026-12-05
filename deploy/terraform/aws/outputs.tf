@@ -14,3 +14,12 @@ output "kubeconfig_command" {
 output "vpc_id" {
   value = module.vpc.vpc_id
 }
+
+output "github_ecr_push_role_arn" {
+  description = "aws-role-arn for the service repos' build.yml"
+  value       = aws_iam_role.github_ecr_push.arn
+}
+
+output "ecr_repository_urls" {
+  value = { for name, repo in aws_ecr_repository.service : name => repo.repository_url }
+}

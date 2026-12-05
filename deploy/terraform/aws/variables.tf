@@ -45,3 +45,25 @@ variable "cluster_autoscaler_chart_version" {
   type    = string
   default = "9.46.6"
 }
+
+variable "github_org" {
+  description = "GitHub org whose repos may push images (OIDC trust for github-ecr-push)"
+  type        = string
+}
+
+variable "ecr_repos" {
+  description = "One ECR repository per service, named like the service"
+  type        = list(string)
+}
+
+variable "pr_tag_expiry_days" {
+  description = "pr-* images are deleted this many days after they were pushed"
+  type        = number
+  default     = 14
+}
+
+variable "create_github_oidc_provider" {
+  description = "Set false if the account already has the token.actions.githubusercontent.com provider"
+  type        = bool
+  default     = true
+}
