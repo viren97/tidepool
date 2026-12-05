@@ -70,7 +70,7 @@ Actions CI, and locally only when Docker is available.
 - [x] E9. Off-hours scheduler: warn events, destroy with recipe saved, `SLEEPING_DESTROYED` state (2026-12-05)
 - [x] E10. Recreate (manual + morning auto-recreate) from the saved recipe, `--latest` option (2026-12-05)
 - [x] E11. Reconciler: Tidepool-labelled namespaces vs DB, flag orphans (2026-12-05)
-- [ ] E12. Quotas: per-user and cluster-wide env limits, clear errors
+- [x] E12. Quotas: per-user and cluster-wide env limits, clear errors (2026-12-05)
 
 ## F. Web UI (Thymeleaf + htmx)
 - [ ] F1. "Sign in with Slack" (Spring Security OAuth2/OIDC) + layout template

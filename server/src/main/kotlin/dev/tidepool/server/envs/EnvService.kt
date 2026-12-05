@@ -84,6 +84,12 @@ class EnvService(
         }
         val data = req.data?.let { mode -> DataMode.entries.find { it.name.equals(mode, ignoreCase = true) } ?: bad("--data must be empty or seed") }
         return tx.execute {
+            Quotas.refusal(
+                mine = envs.findByOwnerAndStatusNotOrderByCreatedAt(user).map { it.namespace },
+                total = envs.countByStatusNot(),
+                perUser = props.defaults.maxEnvsPerUser,
+                overall = props.defaults.maxEnvs,
+            )?.let { conflict(it) }
             val ns = req.name?.let { name ->
                 NamespaceNames.check(name)?.let { bad(it.message) }
                 envs.findById(name).orElse(null)?.takeIf { it.status != EnvStatus.DELETED }?.let { taken ->
