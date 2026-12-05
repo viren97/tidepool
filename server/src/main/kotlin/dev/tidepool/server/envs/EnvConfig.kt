@@ -17,6 +17,9 @@ import dev.tidepool.server.store.EnvRecipeRepository
 import dev.tidepool.server.store.EnvRepository
 import dev.tidepool.server.store.EventRepository
 import dev.tidepool.server.store.JobKind
+import dev.tidepool.server.schedule.JdbcOffHoursStore
+import dev.tidepool.server.schedule.OffHoursScheduler
+import dev.tidepool.server.schedule.ScheduleProperties
 import dev.tidepool.server.jobs.JobProperties
 import dev.tidepool.server.api.Fabric8PodLogs
 import dev.tidepool.server.api.PodLogs
@@ -62,8 +65,6 @@ data class TidepoolProperties(
         val maxTtl: Duration = Duration.ofHours(168),
         val maxEnvsPerUser: Int = 3,
         val maxEnvs: Int = 30,
-        /** Used when an env doesn't pick one (MVP.md §3.5 `schedules.default`). */
-        val schedule: String = "office-ist",
     )
 }
 
@@ -113,6 +114,13 @@ class EnvConfig {
         JdbcEnvState(envs, recipes, events, publisher)
 
     @Bean
+    fun offHoursScheduler(envs: EnvRepository, jobs: JobRepository, events: EventRepository, state: EnvState, schedules: ScheduleProperties, jobProps: JobProperties) =
+        OffHoursScheduler(JdbcOffHoursStore(envs, jobs, events), state, schedules.toSettings(), jobProps)
+
+    @Bean
+    fun sleepEnvHandler(state: EnvState, deployer: EnvDeployer) = SleepEnvHandler(state, deployer)
+
+    @Bean
     fun ttlReaper(envs: EnvRepository, jobs: JobRepository, events: EventRepository, state: EnvState, jobProps: JobProperties) =
         TtlReaper(JdbcReaperStore(envs, jobs, events), state, jobProps)
 
@@ -134,7 +142,8 @@ class EnvConfig {
         state: EnvState,
         tx: PlatformTransactionManager,
         props: TidepoolProperties,
-    ) = EnvService(envs, jobs, steps, state, TransactionTemplate(tx), props)
+        schedules: ScheduleProperties,
+    ) = EnvService(envs, jobs, steps, state, TransactionTemplate(tx), props, schedules.toSettings())
 
     @Bean
     fun extendEnvHandler(state: EnvState, deployer: EnvDeployer, props: TidepoolProperties) =

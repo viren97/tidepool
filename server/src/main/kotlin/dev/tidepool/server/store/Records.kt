@@ -26,6 +26,8 @@ data class EnvRecord(
     val createdAt: Instant = Instant.now(),
     val updatedAt: Instant = Instant.now(),
     val deletedAt: Instant? = null,
+    /** When it last came up (recreated after a night asleep); null means [createdAt]. */
+    val awakeSince: Instant? = null,
     /** Null until first saved; Spring Data JDBC uses it to tell inserts from updates and for optimistic locking. */
     @Version val version: Int? = null,
 )

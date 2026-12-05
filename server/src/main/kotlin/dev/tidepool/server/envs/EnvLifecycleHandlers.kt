@@ -2,6 +2,8 @@ package dev.tidepool.server.envs
 
 import dev.tidepool.server.deployer.TideLabels
 import dev.tidepool.server.jobs.JobHandler
+import dev.tidepool.server.schedule.OffHoursScheduler
+import dev.tidepool.server.schedule.SleepParams
 import dev.tidepool.server.store.EnvStatus
 import dev.tidepool.server.store.JobKind
 import dev.tidepool.server.store.JobRecord
@@ -9,6 +11,7 @@ import tools.jackson.module.kotlin.readValue
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
+import java.time.ZoneId
 
 /** EXTEND params: how much to add to the TTL. */
 data class ExtendParams(val by: Duration, val actor: String? = null) {
@@ -72,6 +75,30 @@ class DeleteEnvHandler(private val state: EnvState, private val deployer: EnvDep
     override fun failed(job: JobRecord, reason: String) {
         state.setStatus(job.namespace, EnvStatus.FAILED, "delete failed: $reason")
         state.event(job.namespace, "failed", "${job.namespace} failed at DELETING: $reason")
+    }
+}
+
+/**
+ * SLEEP (MVP.md §3.5 off-hours destroy, backlog E9): deletes the namespace like `down`, but keeps the env and its
+ * recipe, as `SLEEPING_DESTROYED`, so it can be recreated (by hand, or in the morning with `--recreate-morning`).
+ */
+class SleepEnvHandler(private val state: EnvState, private val deployer: EnvDeployer) : JobHandler {
+    override val kind = JobKind.SLEEP
+
+    override fun steps(job: JobRecord) = listOf("sleep")
+
+    override fun run(job: JobRecord, step: String): String {
+        val params: SleepParams = json.readValue(job.params)
+        val ns = job.namespace
+        if (!state.env(ns).status.inCluster()) return "already asleep or gone"
+        deployer.deleteNamespace(ns)
+        state.setStatus(ns, EnvStatus.SLEEPING_DESTROYED)
+        val recreate = params.recreateAt?.let {
+            ", auto-recreate ${OffHoursScheduler.time(it, ZoneId.of(params.zone))}"
+        } ?: ""
+        val text = "$ns destroyed for the night, recipe saved$recreate"
+        state.event(ns, "destroyed", text)
+        return text
     }
 }
 
