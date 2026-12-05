@@ -47,7 +47,7 @@ class GitHubReposTest {
     fun `dispatches the build on the PR head branch`() = api().use { api ->
         repos(api).dispatchBuild("acme/orders-api", "build.yml", "pr-42")
         assertTrue("POST /repos/acme/orders-api/actions/workflows/99/dispatches" in api.requests)
-        assertTrue(api.bodies.any { it.contains("\"ref\":\"feature/cart\"") }, api.bodies.toString())
+        assertTrue(api.bodies.any { it.contains("\"ref\":\"feature/cart\"") && it.contains("\"tag\":\"pr-42\"") }, api.bodies.toString())
     }
 
     @Test

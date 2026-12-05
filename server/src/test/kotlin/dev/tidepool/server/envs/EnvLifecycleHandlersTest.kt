@@ -29,6 +29,7 @@ class EnvLifecycleHandlersTest {
         override fun recipe(namespace: String): Recipe? = null
         override fun setExpiry(namespace: String, expiresAt: Instant) { env = env.copy(expiresAt = expiresAt) }
         override fun markDeleted(namespace: String) { env = env.copy(status = EnvStatus.DELETED, deletedAt = Instant.now()) }
+        override fun wokeUp(namespace: String, at: Instant) {}
     }
 
     private class RecordingDeployer : EnvDeployer {
