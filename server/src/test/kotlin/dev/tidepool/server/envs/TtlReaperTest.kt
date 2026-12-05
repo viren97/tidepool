@@ -39,6 +39,7 @@ class TtlReaperTest {
         override fun recipe(namespace: String): Recipe? = null
         override fun setExpiry(namespace: String, expiresAt: Instant) {}
         override fun markDeleted(namespace: String) {}
+        override fun wokeUp(namespace: String, at: Instant) {}
     }
     private val messages = mutableListOf<String>()
     private val reaper = TtlReaper(store, state, JobProperties(), clock = clock)
