@@ -62,7 +62,7 @@ Actions CI, and locally only when Docker is available.
 - [x] E4a. Create-env job logic: resolve → check images → wait for build → deploy → ready, behind small interfaces, unit-tested with fakes (2026-12-05)
 - [x] E4b. Create-env wiring: Spring beans and config for the Kubernetes, ECR and GitHub clients, JDBC-backed env state, integration test (2026-12-05)
 - [x] E5a. Refresh and recreate jobs: the deploy job generalised over CREATE/REFRESH/RECREATE, `--reset-data`, finished migrate Jobs replaced (2026-12-05)
-- [ ] E5b. Extend and delete jobs: TTL extension capped at `maxTtl`, namespace deletion guarded by the managed-by label
+- [x] E5b. Extend and delete jobs: TTL extension capped at `maxTtl`, namespace deletion guarded by the managed-by label (2026-12-05)
 - [ ] E6. REST API `/api/v1/envs*` and `/api/v1/services*` (MVP.md §8)
 - [ ] E7. Event bus + SSE endpoint `/api/v1/envs/{ns}/events`
 - [ ] E8. TTL reaper (`@Scheduled`), with expiring/expired events
