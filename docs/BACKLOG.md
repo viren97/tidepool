@@ -33,7 +33,7 @@ Actions CI, and locally only when Docker is available.
 - [x] B4. Value templating (`{{ postgres.url }}`, `{{ services.x.url }}`, `{{ services.x.internalUrl }}`) + tests (2026-12-03)
 - [x] B5. Resolver part 1: expand required services recursively, default tags, cycle detection + tests (2026-12-05)
 - [x] B6. Resolver part 2: merge infra (one Postgres with a DB per service, union of Kafka topics, one Redis) + tests (2026-12-05)
-- [ ] B7. Command grammar parser for all Slack commands in MVP.md §8, with "did you mean" suggestions + tests
+- [x] B7. Command grammar parser for all Slack commands in MVP.md §8, with "did you mean" suggestions + tests (2026-12-05)
 - [ ] B8. Schedule model + evaluator (timezone, working days/hours, holidays, warnBefore, graceAfterCreate, keep-tonight) + tests, including daylight-saving cases
 
 ## C. Deployer (fabric8 manifest builders)
