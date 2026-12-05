@@ -40,7 +40,7 @@ Actions CI, and locally only when Docker is available.
 - [x] C1. Namespace builder: labels, annotations (owner, expires-at, services, schedule) + ResourceQuota + LimitRange (2026-12-05)
 - [x] C2. NetworkPolicy builder: same-namespace + Traefik ingress only (2026-12-05)
 - [x] C3. Postgres builder: StatefulSet, Service, credentials Secret, one DB per service (init script) (2026-12-05)
-- [ ] C4. Redis builder: Deployment + Service
+- [x] C4. Redis builder: Deployment + Service (2026-12-05)
 - [ ] C5. Kafka builder: single-node KRaft StatefulSet + Service + topic-creation Job
 - [ ] C6. Service builder: Deployment + Service from `tide.yaml` (rendered env, probes, resources, image pinned by digest)
 - [ ] C7. Migrate/seed Job builder
