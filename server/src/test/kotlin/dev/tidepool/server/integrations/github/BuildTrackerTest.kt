@@ -41,6 +41,14 @@ class BuildTrackerTest {
     }
 
     @Test
+    fun `a branch run names the branch as is and matches its slug tag`() {
+        val tracker = BuildTracker(FakeSource(listOf(run(6, "build tidepool.tag=feature/Cart_v2"), run(5, "build tidepool.tag=v1.4.0"))))
+        assertEquals(6, tracker.findRun("acme/orders-api", "build.yml", "feature-cart_v2".let(::tagSlug))!!.id)
+        assertEquals("feature-cart-v2", tracker.tagOf(tracker.runs("acme/orders-api", "build.yml").first()))
+        assertEquals(5, tracker.findRun("acme/orders-api", "build.yml", "v1.4.0")!!.id)
+    }
+
+    @Test
     fun `in progress shows job, step and elapsed time`() {
         val r = run(7, "x tidepool.tag=pr-42", status = "in_progress", conclusion = null)
         val source = FakeSource(listOf(r), mapOf(7L to listOf(
