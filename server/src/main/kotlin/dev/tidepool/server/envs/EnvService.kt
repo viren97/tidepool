@@ -4,12 +4,16 @@ import dev.tidepool.core.command.CommandParser
 import dev.tidepool.core.command.Suggestions
 import dev.tidepool.core.env.NamespaceNames
 import dev.tidepool.core.resolve.RequestedService
+import dev.tidepool.core.schedule.EnvScheduleState
+import dev.tidepool.core.schedule.OffHours
+import dev.tidepool.core.schedule.ScheduleEvaluator
 import dev.tidepool.core.schedule.ScheduleSettings
 import dev.tidepool.core.tide.DataMode
 import dev.tidepool.server.deployer.ServiceImage
 import dev.tidepool.server.store.EnvRecord
 import dev.tidepool.server.store.EnvRepository
 import dev.tidepool.server.store.EnvStatus
+import dev.tidepool.server.store.EventRepository
 import dev.tidepool.server.store.JobKind
 import dev.tidepool.server.store.JobRecord
 import dev.tidepool.server.store.JobRepository
@@ -42,6 +46,9 @@ data class RefreshEnvRequest(val services: List<ServiceRef> = emptyList(), val r
 
 data class QueuedJob(val namespace: String, val jobId: Long)
 
+/** `keep --tonight` answer: when tonight's destroy is skipped until, and the line to show the user. */
+data class Kept(val namespace: String, val keepUntil: Instant, val message: String)
+
 data class StepView(val name: String, val status: String, val detail: String?, val error: String?)
 
 data class JobView(val id: Long, val kind: JobKind, val status: String, val error: String?, val steps: List<StepView>)
@@ -73,6 +80,7 @@ class EnvService(
     private val tx: TransactionTemplate,
     private val props: TidepoolProperties,
     private val schedules: ScheduleSettings,
+    private val events: EventRepository,
     private val clock: Clock = Clock.systemUTC(),
 ) {
     fun create(user: String, req: CreateEnvRequest): QueuedJob {
@@ -144,6 +152,30 @@ class EnvService(
         return queue(ns, JobKind.EXTEND, ExtendParams(by, user).toJson(), user)
     }
 
+    /**
+     * `keep --tonight` (MVP.md §3.5): skips the next off-hours destroy, up to `maxKeepsPerUserPerWeek` per user
+     * (weeks start Monday in the env's schedule zone). Takes effect at once; the namespace's `keep-until`
+     * annotation is written by the next deploy.
+     */
+    fun keepTonight(user: String, ns: String): Kept = tx.execute {
+        val env = live(ns)
+        val schedule = schedules.get(env.schedule) ?: conflict("$ns has unknown schedule ${env.schedule}")
+        if (schedule.offHours == OffHours.NONE) conflict("$ns is on ${env.schedule}, which never destroys envs at night")
+        if (env.status == EnvStatus.SLEEPING_DESTROYED) conflict("$ns is already asleep for the night: use recreate")
+        val now = clock.instant()
+        val evaluator = ScheduleEvaluator(schedules)
+        val state = EnvScheduleState(env.awakeSince ?: env.createdAt, env.expiresAt, env.keepUntil, env.recreateMorning)
+        val zone = schedule.timezone ?: java.time.ZoneOffset.UTC
+        val used = events.countByTypeAndActorAndCreatedAtGreaterThanEqual(KEPT, user, evaluator.weekStart(now, zone))
+        evaluator.keepRefusal(used)?.let { conflict(it) }
+        val until = evaluator.keepTonightUntil(schedule, state, now)
+        if (env.keepUntil != null && env.keepUntil >= until) conflict("$ns is already kept until $until")
+        envs.save(env.copy(keepUntil = until, updatedAt = now))
+        val text = "$ns kept tonight by @$user, until $until (${used + 1} of ${schedules.maxKeepsPerUserPerWeek} keeps this week)"
+        this.state.event(ns, KEPT, text, user)
+        Kept(ns, until, text)
+    }!!
+
     /** `down` is for the env's owner or an admin (MVP.md §8). */
     fun delete(user: String, ns: String): QueuedJob {
         val env = live(ns)
@@ -186,7 +218,8 @@ class EnvService(
     private fun bad(message: String): Nothing = throw EnvRequestException(EnvRequestException.Kind.BAD_REQUEST, message)
     private fun conflict(message: String): Nothing = throw EnvRequestException(EnvRequestException.Kind.CONFLICT, message)
 
-    private companion object {
-        val DEPLOY_KINDS = setOf(JobKind.CREATE, JobKind.REFRESH, JobKind.RECREATE)
+    companion object {
+        const val KEPT = "kept"
+        private val DEPLOY_KINDS = setOf(JobKind.CREATE, JobKind.REFRESH, JobKind.RECREATE)
     }
 }

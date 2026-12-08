@@ -45,8 +45,10 @@ open class JdbcEnvState(
         }
     }
 
-    override fun event(namespace: String, type: String, message: String) {
-        val saved = events.save(EventRecord(namespace = namespace, type = type, message = message))
+    override fun event(namespace: String, type: String, message: String) = event(namespace, type, message, null)
+
+    override fun event(namespace: String, type: String, message: String, actor: String?) {
+        val saved = events.save(EventRecord(namespace = namespace, type = type, message = message, actor = actor))
         publisher?.publishEvent(EnvEventPublished(saved))
     }
 

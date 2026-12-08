@@ -595,6 +595,8 @@ GET    /api/v1/envs?owner=me
 GET    /api/v1/envs/{ns}
 POST   /api/v1/envs/{ns}/refresh    {services?, resetData?, build?}
 POST   /api/v1/envs/{ns}/extend     {ttl}
+POST   /api/v1/envs/{ns}/recreate   {latest?}
+POST   /api/v1/envs/{ns}/keep       -> 200 {namespace, keepUntil, message}   (keep --tonight)
 DELETE /api/v1/envs/{ns}
 GET    /api/v1/envs/{ns}/events     (server-sent events)
 GET    /api/v1/envs/{ns}/logs/{svc}?tail=200&follow=true

@@ -67,6 +67,26 @@ class EnvApiIT(@Value("\${local.server.port}") private val port: Int) {
     }
 
     @Test
+    fun `keep tonight skips one night and counts against the weekly limit`() {
+        listOf("keep-a", "keep-b", "keep-c").forEachIndexed { i, ns -> call("POST", "", "own$i", """{"services":[{"name":"web"}],"name":"$ns"}""") }
+        call("POST", "", "own9", """{"services":[{"name":"web"}],"name":"keep-on","schedule":"always-on"}""")
+
+        val kept = call("POST", "/keep-a/keep", "kira")
+        assertEquals(200, kept.statusCode(), kept.body())
+        assertTrue(kept.body().contains("kept tonight by @kira") && kept.body().contains("1 of 2 keeps this week"), kept.body())
+        assertTrue(call("GET", "/keep-a").body().contains(""""keepUntil":"20"""))
+        assertTrue(call("POST", "/keep-a/keep", "kira").detail()!!.startsWith("keep-a is already kept until"))
+
+        assertEquals(200, call("POST", "/keep-b/keep", "kira").statusCode())
+        val third = call("POST", "/keep-c/keep", "kira")
+        assertEquals(409, third.statusCode())
+        assertEquals("You've used 2 of 2 keeps this week", third.detail())
+        assertEquals(200, call("POST", "/keep-c/keep", "lena").statusCode())
+
+        assertEquals("keep-on is on always-on, which never destroys envs at night", call("POST", "/keep-on/keep", "lena").detail())
+    }
+
+    @Test
     fun `refusals carry the message from the error table`() {
         call("POST", "", "asha", """{"services":[{"name":"web"}],"name":"taken-1"}""")
         val taken = call("POST", "", "meera", """{"services":[{"name":"web"}],"name":"taken-1"}""")

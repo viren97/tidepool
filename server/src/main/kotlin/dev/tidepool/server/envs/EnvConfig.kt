@@ -147,7 +147,8 @@ class EnvConfig {
         tx: PlatformTransactionManager,
         props: TidepoolProperties,
         schedules: ScheduleProperties,
-    ) = EnvService(envs, jobs, steps, state, TransactionTemplate(tx), props, schedules.toSettings())
+        events: EventRepository,
+    ) = EnvService(envs, jobs, steps, state, TransactionTemplate(tx), props, schedules.toSettings(), events)
 
     @Bean
     fun extendEnvHandler(state: EnvState, deployer: EnvDeployer, props: TidepoolProperties) =
