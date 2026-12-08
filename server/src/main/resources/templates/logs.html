@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head(${svc} + ' logs')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: nav}"></header>
+<main>
+  <h1><a th:href="@{/envs/{ns}(ns=${ns})}" th:text="${ns}"></a> / <span th:text="${svc}"></span> logs</h1>
+  <form method="get" class="actions" style="align-items:center">
+    <span th:each="s : ${services}"><a th:href="@{/envs/{ns}/logs/{svc}(ns=${ns},svc=${s})}" th:text="${s}" th:classappend="${s == svc} ? 'current'"></a>&nbsp;</span>
+    <span class="spacer"></span>
+    <label style="margin:0">Last <select name="tail" style="display:inline;width:auto" onchange="this.form.submit()">
+      <option th:each="n : ${ {100, 200, 1000, 5000} }" th:value="${n}" th:text="${n}" th:selected="${n == tail}"></option></select> lines</label>
+    <label style="margin:0"><input type="checkbox" id="follow"> Follow</label>
+  </form>
+  <p class="error" th:if="${error}" th:text="${error}"></p>
+  <pre class="log" id="log" th:unless="${error}" th:text="${log}"></pre>
+  <script th:inline="javascript">
+    const url = /*[[@{/api/v1/envs/{ns}/logs/{svc}(ns=${ns},svc=${svc})}]]*/ '';
+    const pre = document.getElementById('log');
+    let stop = null;
+    document.getElementById('follow').addEventListener('change', async (e) => {
+      if (!e.target.checked) { if (stop) stop.abort(); return; }
+      if (!pre) return;
+      stop = new AbortController();
+      try {
+        // The stream starts with the last lines again: replace what's shown, then append.
+        const res = await fetch(url + '?tail=50&follow=true', {signal: stop.signal});
+        const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
+        pre.textContent = '';
+        for (;;) {
+          const {value, done} = await reader.read();
+          if (done) break;
+          const atBottom = pre.scrollTop + pre.clientHeight >= pre.scrollHeight - 20;
+          pre.textContent += value;
+          if (atBottom) pre.scrollTop = pre.scrollHeight;
+        }
+        pre.textContent += '\n[stream ended]\n';
+      } catch (err) { if (err.name !== 'AbortError') pre.textContent += '\n[' + err + ']\n'; }
+      e.target.checked = false;
+    });
+    if (pre) pre.scrollTop = pre.scrollHeight;
+  </script>
+</main>
+</body>
+</html>

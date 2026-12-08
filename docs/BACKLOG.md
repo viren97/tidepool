@@ -78,7 +78,7 @@ Actions CI, and locally only when Docker is available.
 - [x] F3. Create form: service picker, tag picker with build status, name, TTL, schedule, recreate-morning (2026-12-08)
 - [x] F4a. `keep --tonight` in the service and API (`POST /api/v1/envs/{ns}/keep`), with the weekly per-user limit (2026-12-08)
 - [x] F4b. Env detail page: live steps via SSE, build progress + links, URLs, actions (refresh/extend/keep/recreate/delete) (2026-12-08)
-- [ ] F5. Log view per service (follow mode)
+- [x] F5. Log view per service (follow mode) (2026-12-08)
 
 ## G. Slack
 - [ ] G1. Bolt for Java in Socket Mode wired into Spring; `/tide help`
