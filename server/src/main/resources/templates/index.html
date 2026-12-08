@@ -4,7 +4,32 @@
 <body>
 <header th:replace="~{fragments/layout :: nav}"></header>
 <main>
-  <h1>Envs</h1>
+  <div class="actions" style="align-items:center; margin-bottom:1rem">
+    <h1 style="margin:0">Envs</h1>
+    <span class="spacer" style="flex:1"></span>
+    <a th:href="@{/}" th:classappend="${mine} ? 'secondary'" class="button" >All</a>
+    <a th:href="@{/(mine='')}" th:classappend="${!mine} ? 'secondary'" class="button">Mine</a>
+    <a th:href="@{/envs/new}" class="button">New env</a>
+  </div>
+  <div th:fragment="table" id="envs" th:attr="hx-get=@{/envs/table(mine=${mine} ? '' : null)}" hx-trigger="every 10s" hx-swap="outerHTML">
+    <p th:if="${envs.isEmpty()}" class="muted">No envs yet. <a th:href="@{/envs/new}">Create one</a>, or run <code>/tide up</code> in Slack.</p>
+    <table th:unless="${envs.isEmpty()}">
+      <thead><tr><th>Namespace</th><th>Owner</th><th>Status</th><th>TTL left</th><th>Schedule</th><th>URLs</th></tr></thead>
+      <tbody>
+      <tr th:each="env : ${envs}">
+        <td><a th:href="@{/envs/{ns}(ns=${env.namespace})}" th:text="${env.namespace}">orders-pr-42</a>
+          <div class="muted" th:text="${@fmt.ago(env.createdAt)}">2h ago</div></td>
+        <td th:text="'@' + ${env.owner}">@asha</td>
+        <td><span class="status" th:classappend="${env.status}" th:text="${env.status}">READY</span>
+          <div class="muted" th:if="${env.statusDetail}" th:text="${env.statusDetail}"></div></td>
+        <td th:text="${@fmt.left(env.expiresAt)}">23h</td>
+        <td><span th:text="${env.schedule}">office-ist</span>
+          <div class="muted" th:if="${env.recreateMorning}">recreate in the morning</div></td>
+        <td><div th:each="url : ${env.urls}"><a th:href="${url}" th:text="${url}" target="_blank" rel="noopener"></a></div></td>
+      </tr>
+      </tbody>
+    </table>
+  </div>
 </main>
 </body>
 </html>

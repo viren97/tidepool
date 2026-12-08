@@ -47,6 +47,7 @@ class LoginIT(@Value("\${local.server.port}") private val port: Int) {
         val home = get("/")
         assertEquals(200, home.statusCode())
         assertTrue(home.body().contains("@asha"), home.body())
+        assertTrue(home.body().contains("No envs yet") || home.body().contains("<table"))
         assertEquals(200, get("/api/v1/envs?owner=me").statusCode())
     }
 }

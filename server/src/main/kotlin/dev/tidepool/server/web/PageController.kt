@@ -23,9 +23,3 @@ class CurrentUserAdvice {
     @ModelAttribute("me")
     fun me(auth: Authentication?): TidepoolUser? = auth?.takeIf { it.isAuthenticated && it.name != "anonymousUser" }?.let(TidepoolUser::of)
 }
-
-@Controller
-class HomeController {
-    @GetMapping("/")
-    fun home() = "index"
-}
