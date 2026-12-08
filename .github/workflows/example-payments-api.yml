@@ -1,0 +1,31 @@
+# Build for the payments-api example (backlog I4): what its own repo's .github/workflows/build.yml would be,
+# path-filtered because the examples share this repo. Pushes only when the repo variable ECR_PUSH_ROLE_ARN is set
+# (and AWS_REGION, default ap-south-1); otherwise the job is skipped.
+name: example-payments-api
+# Tidepool finds the run for an image tag by `tidepool.tag=<tag>` in the run name (MVP.md §4.1).
+run-name: >-
+  build tidepool.tag=${{ inputs.tag || (github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number)) || github.ref_name }}
+on:
+  push:
+    branches: [main, "feature/**"]
+    paths: ["examples/payments-api/**", ".github/workflows/example-payments-api.yml"]
+  pull_request:
+    paths: ["examples/payments-api/**", ".github/workflows/example-payments-api.yml"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Image tag Tidepool asked for (set by `/tide up … --build`)
+        required: false
+        type: string
+permissions: { id-token: write, contents: read }
+jobs:
+  build:
+    # Forks get no OIDC token for the AWS role.
+    if: vars.ECR_PUSH_ROLE_ARN != '' && github.event.pull_request.head.repo.fork != true
+    uses: ./.github/workflows/build-push-ecr.yml
+    with:
+      ecr-repository: payments-api
+      aws-region: ${{ vars.AWS_REGION || 'ap-south-1' }}
+      aws-role-arn: ${{ vars.ECR_PUSH_ROLE_ARN }}
+      context: examples/payments-api
+      tag: ${{ inputs.tag }}

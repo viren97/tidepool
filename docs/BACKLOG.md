@@ -102,7 +102,7 @@ Actions CI, and locally only when Docker is available.
 - [x] I1. `payments-api`: Spring Boot skeleton, Postgres + Kafka consumer/producer, `tide.yaml` (2026-12-08)
 - [x] I2. `orders-api`: REST + Postgres migrations/seed + Redis cache + Kafka, calls payments-api, `tide.yaml` (2026-12-08)
 - [x] I3. `web`: static frontend configured from env vars at startup, `tide.yaml` (2026-12-08)
-- [ ] I4. Build workflows per service with path filters, calling the reusable workflow
+- [x] I4. Build workflows per service with path filters, calling the reusable workflow (2026-12-08)
 
 ## J. Hardening
 - [ ] J1. Failure handling: step timeouts, readable failure reasons, retry from failed step
