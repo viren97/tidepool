@@ -6,6 +6,7 @@ import dev.tidepool.server.envs.EnvState
 import dev.tidepool.server.envs.Recipe
 import dev.tidepool.server.store.JobKind
 import dev.tidepool.server.store.JobRepository
+import dev.tidepool.server.web.USER_HEADER
 import dev.tidepool.server.support.PostgresTestConfig
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -23,7 +24,7 @@ import java.net.http.HttpResponse
 /** `/api/v1/envs*` over HTTP with Postgres; jobs are only queued, not run (backlog E6). */
 @SpringBootTest(
     webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-    properties = ["tidepool.jobs.enabled=false", "tidepool.admins=ops"],
+    properties = ["tidepool.jobs.enabled=false", "tidepool.admins=ops", "tidepool.auth.mode=dev", "tidepool.auth.trust-user-header=true"],
 )
 @Import(PostgresTestConfig::class)
 @Tag("integration")
@@ -84,7 +85,7 @@ class EnvApiIT(@Value("\${local.server.port}") private val port: Int) {
         assertEquals(404, unknown.statusCode())
         assertEquals("No Tidepool env named taken-l. Did you mean taken-1?", unknown.detail())
 
-        assertEquals(400, call("POST", "", user = null, body = """{"services":[{"name":"web"}]}""").statusCode())
+        assertEquals(401, call("POST", "", user = null, body = """{"services":[{"name":"web"}]}""").statusCode())
     }
 
     @Test
@@ -122,13 +123,13 @@ class EnvApiIT(@Value("\${local.server.port}") private val port: Int) {
         call("POST", "", "lena", """{"services":[{"name":"web"}],"name":"lena-one"}""")
         val mine = call("GET", "?owner=me", "lena")
         assertTrue(mine.body().contains("lena-one") && !mine.body().contains("kiran-life"), mine.body())
-        assertTrue(call("GET", "?owner=lena", null).body().contains("lena-one"))
+        assertTrue(call("GET", "?owner=lena", "kiran").body().contains("lena-one"))
     }
 
     @Test
     fun `events stream replays and then pushes`() {
         call("POST", "", "nina", """{"services":[{"name":"web"}],"name":"nina-sse"}""")
-        val req = HttpRequest.newBuilder(URI.create("http://localhost:$port/api/v1/envs/nina-sse/events")).header("Accept", "text/event-stream").build()
+        val req = HttpRequest.newBuilder(URI.create("http://localhost:$port/api/v1/envs/nina-sse/events")).header("Accept", "text/event-stream").header(USER_HEADER, "nina").build()
         val lines = http.send(req, HttpResponse.BodyHandlers.ofLines()).body().iterator()
         fun nextEvent(): String {
             while (true) { val l = lines.next(); if (l.startsWith("event:")) return l.removePrefix("event:") }

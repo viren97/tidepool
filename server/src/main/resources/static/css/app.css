@@ -1,0 +1,33 @@
+:root { --fg: #1b2430; --muted: #6b7785; --line: #e3e8ee; --bg: #f7f9fb; --accent: #0b6bcb; --ok: #1a7f37; --warn: #9a6700; --bad: #cf222e; }
+* { box-sizing: border-box; }
+body { margin: 0; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--fg); background: var(--bg); }
+.nav { display: flex; gap: 1.25rem; align-items: center; padding: .75rem 1.5rem; background: #fff; border-bottom: 1px solid var(--line); }
+.nav nav { display: flex; gap: 1rem; }
+.nav a { color: var(--fg); text-decoration: none; }
+.brand { font-weight: 600; }
+.spacer { flex: 1; }
+.who { display: flex; gap: .75rem; align-items: center; margin: 0; color: var(--muted); }
+main { max-width: 72rem; margin: 1.5rem auto; padding: 0 1.5rem; }
+main.narrow { max-width: 28rem; }
+h1 { font-size: 1.4rem; margin: 0 0 1rem; }
+h2 { font-size: 1.1rem; margin: 1.5rem 0 .5rem; }
+.muted { color: var(--muted); }
+.error { color: var(--bad); }
+.button, button { display: inline-block; padding: .45rem .9rem; border: 1px solid var(--accent); border-radius: 6px; background: var(--accent); color: #fff; font: inherit; cursor: pointer; text-decoration: none; }
+button.secondary, .button.secondary { background: #fff; color: var(--accent); }
+button.danger { background: var(--bad); border-color: var(--bad); }
+button.link { background: none; border: 0; padding: 0; color: var(--accent); }
+label { display: block; margin: .75rem 0; }
+input, select { display: block; width: 100%; margin-top: .25rem; padding: .4rem .5rem; border: 1px solid var(--line); border-radius: 6px; font: inherit; background: #fff; }
+input[type=checkbox] { display: inline; width: auto; margin-right: .4rem; }
+table { width: 100%; border-collapse: collapse; background: #fff; border: 1px solid var(--line); border-radius: 6px; }
+th, td { text-align: left; padding: .5rem .75rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-weight: 600; color: var(--muted); font-size: .85rem; }
+.status { font-weight: 600; font-size: .85rem; }
+.status.READY { color: var(--ok); } .status.FAILED { color: var(--bad); }
+.status.SLEEPING_DESTROYED, .status.DELETED { color: var(--muted); }
+.status.WAITING_FOR_BUILD, .status.UPDATING, .status.DEPLOYING, .status.PROVISIONING, .status.RESOLVING, .status.PENDING { color: var(--warn); }
+.card { background: #fff; border: 1px solid var(--line); border-radius: 6px; padding: 1rem; margin-bottom: 1rem; }
+.actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+pre.log { background: #0d1117; color: #e6edf3; padding: 1rem; border-radius: 6px; overflow: auto; max-height: 70vh; font-size: 12.5px; }
+code { font-size: .9em; }

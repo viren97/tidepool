@@ -50,7 +50,6 @@ admins: []
 ingress:
   enabled: true
   className: traefik
-  # Only the GitHub webhook (HMAC-verified) is public until the UI login (backlog F1) protects the rest:
-  # the REST API trusts the X-Tidepool-User header.
+  # UI, API (both behind "Sign in with Slack") and the HMAC-verified GitHub webhook.
   paths:
-    - /api/github/webhook
+    - /

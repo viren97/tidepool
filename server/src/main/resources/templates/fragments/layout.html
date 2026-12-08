@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:fragment="head(title)">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="_csrf" th:if="${_csrf}" th:content="${_csrf.token}">
+  <meta name="_csrf_header" th:if="${_csrf}" th:content="${_csrf.headerName}">
+  <title th:text="${title} + ' · Tidepool'">Tidepool</title>
+  <link rel="stylesheet" th:href="@{/css/app.css}">
+  <script th:src="@{/webjars/htmx.org/dist/htmx.min.js}" defer></script>
+  <script>
+    // htmx sends the CSRF token with every non-GET request.
+    document.addEventListener("htmx:configRequest", e => {
+      const t = document.querySelector('meta[name="_csrf"]'), h = document.querySelector('meta[name="_csrf_header"]');
+      if (t && h) e.detail.headers[h.content] = t.content;
+    });
+  </script>
+</head>
+<body>
+<header th:fragment="nav" class="nav">
+  <a class="brand" th:href="@{/}">🌊 Tidepool</a>
+  <nav th:if="${me}">
+    <a th:href="@{/}">Envs</a>
+    <a th:href="@{/envs/new}">New env</a>
+  </nav>
+  <span class="spacer"></span>
+  <form th:if="${me}" th:action="@{/logout}" method="post" class="who">
+    <span th:text="'@' + ${me.handle}">@asha</span>
+    <button type="submit" class="link">Sign out</button>
+  </form>
+</header>
+</body>
+</html>

@@ -73,7 +73,7 @@ Actions CI, and locally only when Docker is available.
 - [x] E12. Quotas: per-user and cluster-wide env limits, clear errors (2026-12-05)
 
 ## F. Web UI (Thymeleaf + htmx)
-- [ ] F1. "Sign in with Slack" (Spring Security OAuth2/OIDC) + layout template
+- [x] F1. "Sign in with Slack" (Spring Security OAuth2/OIDC) + layout template (2026-12-05)
 - [ ] F2. Env list page (namespace, owner, status, TTL, schedule, URLs)
 - [ ] F3. Create form: service picker, tag picker with build status, name, TTL, schedule, recreate-morning
 - [ ] F4. Env detail page: live steps via SSE, build progress + links, URLs, actions (refresh/extend/keep/recreate/delete)
