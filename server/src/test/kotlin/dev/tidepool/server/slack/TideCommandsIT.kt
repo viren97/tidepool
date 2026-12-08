@@ -21,9 +21,12 @@ import org.springframework.context.annotation.Import
 @Import(PostgresTestConfig::class)
 @Tag("integration")
 class TideCommandsIT @Autowired constructor(private val envs: EnvService, private val repo: EnvRepository, private val state: EnvState) {
+    @Autowired lateinit var catalog: dev.tidepool.server.api.ServiceCatalog
+    @Autowired lateinit var schedules: dev.tidepool.server.schedule.ScheduleProperties
+
     private val slack = FakeSlack(failPostsTo = setOf("GPRIVATE"))
     private val format = SlackFormat(Formats(), "https://tidepool.tide.acme.dev")
-    private val commands = TideCommands(envs, slack, format, TideActions(envs, format))
+    private val commands by lazy { TideCommands(envs, slack, format, TideActions(envs, format), catalog, schedules.toSettings()) }
     private fun caller(handle: String) = SlackCaller("U-$handle", handle, "$handle@acme.com", null)
 
     @Test

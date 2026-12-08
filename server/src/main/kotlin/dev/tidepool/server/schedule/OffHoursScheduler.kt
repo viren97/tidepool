@@ -4,6 +4,8 @@ import dev.tidepool.core.schedule.EnvScheduleState
 import dev.tidepool.core.schedule.ScheduleEvaluator
 import dev.tidepool.core.schedule.ScheduleSettings
 import dev.tidepool.server.envs.EnvState
+import dev.tidepool.server.envs.scheduleState
+import dev.tidepool.server.envs.scheduleZone
 import dev.tidepool.server.envs.json
 import dev.tidepool.server.jobs.JobProperties
 import dev.tidepool.server.store.EnvRecord
@@ -84,13 +86,13 @@ class OffHoursScheduler(
         for (env in store.liveEnvs()) {
             if (env.status == EnvStatus.DELETING) continue
             val schedule = settings.get(env.schedule) ?: continue.also { log.warn("{} has unknown schedule {}", env.namespace, env.schedule) }
-            val plan = evaluator.plan(schedule, EnvScheduleState(env.awakeSince ?: env.createdAt, env.expiresAt, env.keepUntil, env.recreateMorning))
+            val plan = evaluator.plan(schedule, env.scheduleState())
             if (env.status == EnvStatus.SLEEPING_DESTROYED) {
                 morning(env, plan.recreateAt, now)
                 continue
             }
             val destroyAt = plan.destroyAt ?: continue
-            val zone = schedule.timezone ?: ZoneId.of("UTC")
+            val zone = env.scheduleZone(schedule)
             val ns = env.namespace
             when {
                 now >= destroyAt -> if (!store.sleepQueued(ns)) store.queueSleep(ns, SleepParams(plan.recreateAt, zone.id))

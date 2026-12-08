@@ -31,10 +31,13 @@ class TideActionsIT @Autowired constructor(
     private val state: EnvState,
     private val jobs: JobRepository,
 ) {
+    @Autowired lateinit var catalog: dev.tidepool.server.api.ServiceCatalog
+    @Autowired lateinit var schedules: dev.tidepool.server.schedule.ScheduleProperties
+
     private val slack = FakeSlack()
     private val format = SlackFormat(Formats(), "https://tidepool.tide.acme.dev")
     private val actions = TideActions(envs, format)
-    private val commands = TideCommands(envs, slack, format, actions)
+    private val commands by lazy { TideCommands(envs, slack, format, actions, catalog, schedules.toSettings()) }
     private fun caller(h: String) = SlackCaller("U-$h", h, "$h@acme.com", null)
 
     @Test

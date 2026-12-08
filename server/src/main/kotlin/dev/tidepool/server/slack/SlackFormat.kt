@@ -36,6 +36,8 @@ class SlackFormat(private val fmt: Formats, val uiUrl: String) {
     fun urls(env: EnvView): String =
         if (env.urls.isEmpty()) "${env.namespace} has no public URLs yet" else env.urls.joinToString("\n") { "      $it" }
 
+    fun ago(at: java.time.Instant) = fmt.ago(at)
+
     fun line(env: EnvView) =
         "${emoji(env.status)} <${envUrl(env.namespace)}|${env.namespace}> · @${env.owner} · ${env.status} · ${fmt.ago(env.createdAt)} · ${fmt.left(env.expiresAt)} left"
 }

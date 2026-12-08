@@ -87,7 +87,7 @@ Actions CI, and locally only when Docker is available.
 - [x] G4. Buttons: Open, Extend 24h, Refresh, Delete (with confirm), Keep tonight, Recreate (2026-12-08)
 - [x] G5. `#tidepool-status` notifier + per-service `notify.channel` + nightly summary (2026-12-08)
 - [x] G6a. `/tide refresh`, `extend`, `down` (with a confirm button), `logs`, `keep`, `recreate` (2026-12-08)
-- [ ] G6b. `/tide schedule`, `services`, `images`, `builds`; the requester's Slack timezone for `requester` schedules
+- [x] G6b. `/tide schedule`, `services`, `images`, `builds`; the requester's Slack timezone for `requester` schedules (2026-12-08)
 
 ## H. Infra and packaging (written + validated, never applied by automation)
 - [x] H1. Reusable workflow `.github/workflows/build-push-ecr.yml` (OIDC, tag conventions, `tidepool.tag=` run name) (2026-12-05)

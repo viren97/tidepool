@@ -15,6 +15,8 @@ data class EnvRecord(
     @Id val namespace: String,
     val owner: String,
     val ownerEmail: String? = null,
+    /** The requester's timezone (from Slack), for `requester` schedules. */
+    val ownerTz: String? = null,
     val status: EnvStatus = EnvStatus.PENDING,
     val statusDetail: String? = null,
     val schedule: String,

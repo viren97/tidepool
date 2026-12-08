@@ -3,6 +3,9 @@ package dev.tidepool.server.slack
 import dev.tidepool.core.command.Command
 import dev.tidepool.core.command.CommandParser
 import dev.tidepool.core.command.ParseResult
+import dev.tidepool.core.schedule.OffHours
+import dev.tidepool.core.schedule.ScheduleSettings
+import dev.tidepool.server.api.ServiceCatalog
 import dev.tidepool.server.envs.CreateEnvRequest
 import dev.tidepool.server.envs.EnvRequestException
 import dev.tidepool.server.envs.EnvService
@@ -14,7 +17,14 @@ import org.slf4j.LoggerFactory
  * `/tide …` (MVP.md §8): parses the text, runs the command for the caller and returns the reply. Slack-free,
  * so it is tested directly; [SlackBot] only moves text in and replies out.
  */
-class TideCommands(private val envs: EnvService, private val slack: SlackApi, private val format: SlackFormat, private val actions: TideActions) {
+class TideCommands(
+    private val envs: EnvService,
+    private val slack: SlackApi,
+    private val format: SlackFormat,
+    private val actions: TideActions,
+    private val catalog: ServiceCatalog,
+    private val schedules: ScheduleSettings,
+) {
     private val log = LoggerFactory.getLogger(javaClass)
 
     fun handle(caller: SlackCaller, channel: String, text: String): SlackMessage =
@@ -57,6 +67,18 @@ class TideCommands(private val envs: EnvService, private val slack: SlackApi, pr
             SlackMessage("<${format.envUrl(command.ns)}/logs/${command.service}|${command.service} logs in ${command.ns}>\n" +
                 "`kubectl -n ${command.ns} logs deploy/${command.service} -f`")
         }
+        is Command.Services -> SlackMessage(catalog.services().joinToString("\n") { s ->
+            "*${s.name}* (${s.repo})" + (s.problem?.let { " ⚠️ $it" } ?: (if (s.requires.isEmpty()) "" else " needs ${s.requires.joinToString(", ")}"))
+        }.ifEmpty { "No services configured (tidepool.github.services)" })
+        is Command.Images -> SlackMessage(catalog.images(command.service, command.limit).joinToString("\n") { i ->
+            "`${i.tag}` ${i.digest.removePrefix("sha256:").take(12)}" + (i.pushedAt?.let { " · pushed ${format.ago(it)}" } ?: "") +
+                (i.buildUrl?.let { " · <$it|build>" } ?: "")
+        }.ifEmpty { "No images for ${command.service} yet" })
+        is Command.Builds -> SlackMessage(catalog.builds(command.service, command.ref).joinToString("\n") { b ->
+            val icon = when { b.status != "completed" -> "🔨"; b.conclusion == "success" -> "✅"; else -> "❌" }
+            "$icon `${b.tag ?: b.sha.take(7)}` ${if (b.status == "completed") b.conclusion else b.status} · ${format.ago(b.createdAt)} · <${b.url}|run ${b.id}>"
+        }.ifEmpty { "No builds of ${command.service}" + (command.ref?.let { " for $it" } ?: "") })
+        is Command.Schedule -> schedule(caller, command)
         is Command.Keep -> SlackMessage(envs.keepTonight(caller.handle, command.ns).message)
         is Command.Recreate -> {
             envs.recreate(caller.handle, command.ns, command.latest)
@@ -83,12 +105,31 @@ class TideCommands(private val envs: EnvService, private val slack: SlackApi, pr
         val env = envs.get(queued.namespace)
         return try {
             val ts = slack.post(channel, actions.threadMessage(env))
-            envs.linkSlack(queued.namespace, channel, ts, caller.email)
+            envs.linkSlack(queued.namespace, channel, ts, caller.email, caller.zone)
             SlackMessage("Creating *${queued.namespace}*: follow it in the channel or at ${format.envUrl(queued.namespace)}")
         } catch (e: Exception) {
             log.info("Couldn't post {} to {}: {}", queued.namespace, channel, e.message)
             SlackMessage(format.thread(env) + "\n_(Invite @tidepool to this channel for live updates.)_")
         }
+    }
+
+    private fun schedule(caller: SlackCaller, command: Command.Schedule): SlackMessage {
+        val ns = command.ns ?: return SlackMessage(schedules.definitions.values.sortedBy { it.name }.joinToString("\n") { s ->
+            val default = if (s.name == schedules.default) " (default)" else ""
+            if (s.offHours == OffHours.NONE) "`${s.name}`$default never destroyed at night"
+            else "`${s.name}`$default ${s.timezone?.id ?: "your Slack timezone"}, ${s.days.sorted().joinToString(",") { it.name.take(3) }} " +
+                "${s.start}–${s.end}; destroyed outside those hours"
+        })
+        val s = if (command.set != null || command.recreateMorning != null) envs.setSchedule(caller.handle, ns, command.set, command.recreateMorning)
+        else envs.schedule(ns)
+        val at = java.time.format.DateTimeFormatter.ofPattern("EEE d MMM HH:mm z").withZone(s.zone)
+        return SlackMessage(buildString {
+            append("*$ns* is on `${s.schedule}`")
+            append(s.plan.destroyAt?.let { "; next destroyed ${at.format(it)}" } ?: "; not destroyed by the schedule before its TTL")
+            s.plan.recreateAt?.let { append(", recreated ${at.format(it)}") }
+            append(". Recreate in the morning: ${if (s.recreateMorning) "on" else "off"}")
+            s.keepUntil?.let { append(". Kept until ${at.format(it)}") }
+        })
     }
 
     /** `7d`, `24h`, `90m`, as typed. */

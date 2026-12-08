@@ -4,6 +4,7 @@ import com.slack.api.bolt.App
 import com.slack.api.bolt.AppConfig
 import com.slack.api.bolt.socket_mode.SocketModeApp
 import com.slack.api.socket_mode.SocketModeClient
+import dev.tidepool.server.api.ServiceCatalog
 import dev.tidepool.server.envs.EnvService
 import dev.tidepool.server.envs.TidepoolProperties
 import dev.tidepool.server.store.EnvRepository
@@ -119,11 +120,13 @@ class SlackConfig(props: SlackProperties) {
     /** Only with tokens: otherwise the server runs without Slack (the UI and API still work). */
     @Bean
     @ConditionalOnExpression(SLACK_ON)
-    fun slackBot(props: SlackProperties, auth: AuthProperties, envs: EnvService, format: SlackFormat): SlackBot {
+    fun slackBot(
+        props: SlackProperties, auth: AuthProperties, envs: EnvService, format: SlackFormat, catalog: ServiceCatalog, schedules: ScheduleProperties,
+    ): SlackBot {
         val app = App(AppConfig.builder().singleTeamBotToken(props.botToken).build())
         val api = BoltSlackApi(app.client())
         val actions = TideActions(envs, format)
-        return SlackBot(props, SlackUsers(api, auth.allowedEmailDomains), TideCommands(envs, api, format, actions), actions, app)
+        return SlackBot(props, SlackUsers(api, auth.allowedEmailDomains), TideCommands(envs, api, format, actions, catalog, schedules.toSettings()), actions, app)
     }
 
     @Bean

@@ -55,6 +55,15 @@ data class Recipe(val services: List<ServiceImage>, val data: DataMode?) {
 internal val json: JsonMapper = JsonMapper.builder().addModule(KotlinModule.Builder().build()).build()
 
 /** Env rows, status and events, as the env jobs need them. JDBC in the server, in memory in tests. */
+/** What the schedule evaluator needs to know about an env. */
+fun EnvRecord.scheduleState() = dev.tidepool.core.schedule.EnvScheduleState(
+    awakeSince ?: createdAt, expiresAt, keepUntil, recreateMorning, ownerTz?.let { runCatching { java.time.ZoneId.of(it) }.getOrNull() },
+)
+
+/** The zone an env's schedule runs in: the schedule's own, else the requester's, else UTC. */
+fun EnvRecord.scheduleZone(schedule: dev.tidepool.core.schedule.ScheduleDefinition): java.time.ZoneId =
+    schedule.timezone ?: scheduleState().requesterZone ?: java.time.ZoneOffset.UTC
+
 interface EnvState {
     fun env(namespace: String): EnvRecord
     fun setStatus(namespace: String, status: EnvStatus, detail: String? = null)
