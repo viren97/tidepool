@@ -101,7 +101,7 @@ Actions CI, and locally only when Docker is available.
 ## I. Examples (`tidepool-examples` repo)
 - [x] I1. `payments-api`: Spring Boot skeleton, Postgres + Kafka consumer/producer, `tide.yaml` (2026-12-08)
 - [x] I2. `orders-api`: REST + Postgres migrations/seed + Redis cache + Kafka, calls payments-api, `tide.yaml` (2026-12-08)
-- [ ] I3. `web`: static frontend configured from env vars at startup, `tide.yaml`
+- [x] I3. `web`: static frontend configured from env vars at startup, `tide.yaml` (2026-12-08)
 - [ ] I4. Build workflows per service with path filters, calling the reusable workflow
 
 ## J. Hardening

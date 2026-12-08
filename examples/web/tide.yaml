@@ -1,0 +1,19 @@
+# How Tidepool runs the web frontend in an env (MVP.md §5): the API URL is an env var read at startup.
+service: web
+image: <acct>.dkr.ecr.ap-south-1.amazonaws.com/web
+github:
+  repo: acme/tidepool
+  workflow: example-web.yml
+build:
+  timeout: 10m
+defaultTag: main
+port: 80
+health: /
+expose: true
+resources: { cpu: 50m, memory: 64Mi }
+
+requires:
+  services: [orders-api]
+
+env:
+  API_URL: "{{ services.orders-api.url }}"
