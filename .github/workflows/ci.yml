@@ -37,6 +37,13 @@ jobs:
       - name: Build and test
         run: ./gradlew build integrationTest --no-daemon --stacktrace
 
+      # Each example is a standalone build (as in its own repo), run with this repo's wrapper.
+      - name: Build example services
+        run: |
+          for d in examples/*/; do
+            if [ -f "${d}build.gradle.kts" ]; then ./gradlew -p "$d" build --no-daemon; fi
+          done
+
       - name: Upload test reports
         if: failure()
         uses: actions/upload-artifact@v5

@@ -99,7 +99,7 @@ Actions CI, and locally only when Docker is available.
 - [x] H7. `terraform validate` + `helm lint` steps in CI (2026-12-05)
 
 ## I. Examples (`tidepool-examples` repo)
-- [ ] I1. `payments-api`: Spring Boot skeleton, Postgres + Kafka consumer/producer, `tide.yaml`
+- [x] I1. `payments-api`: Spring Boot skeleton, Postgres + Kafka consumer/producer, `tide.yaml` (2026-12-08)
 - [ ] I2. `orders-api`: REST + Postgres migrations/seed + Redis cache + Kafka, calls payments-api, `tide.yaml`
 - [ ] I3. `web`: static frontend configured from env vars at startup, `tide.yaml`
 - [ ] I4. Build workflows per service with path filters, calling the reusable workflow

@@ -1,0 +1,23 @@
+# How Tidepool runs payments-api in an env (MVP.md §5).
+service: payments-api
+image: <acct>.dkr.ecr.ap-south-1.amazonaws.com/payments-api
+github:
+  repo: acme/tidepool
+  workflow: example-payments-api.yml
+build:
+  timeout: 20m
+defaultTag: main
+port: 8080
+health: /actuator/health/readiness
+resources: { cpu: 250m, memory: 512Mi }
+
+requires:
+  postgres:
+    database: payments
+    migrate: ["java", "-jar", "app.jar", "--migrate-only"]
+  kafka:
+    topics: [order-created, order-paid]
+
+env:
+  DATABASE_URL: "{{ postgres.url }}"
+  KAFKA_BROKERS: "{{ kafka.brokers }}"
