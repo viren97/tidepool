@@ -596,6 +596,7 @@ GET    /api/v1/envs/{ns}
 POST   /api/v1/envs/{ns}/refresh    {services?, resetData?, build?}
 POST   /api/v1/envs/{ns}/extend     {ttl}
 POST   /api/v1/envs/{ns}/recreate   {latest?}
+POST   /api/v1/envs/{ns}/retry      -> 202 {namespace, jobId}   (failed job again, from its failed step)
 POST   /api/v1/envs/{ns}/keep       -> 200 {namespace, keepUntil, message}   (keep --tonight)
 DELETE /api/v1/envs/{ns}
 GET    /api/v1/envs/{ns}/events     (server-sent events)

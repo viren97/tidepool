@@ -60,6 +60,10 @@ class EnvDetailPage(private val envs: EnvService, private val events: EventRepos
     fun recreate(auth: Authentication, @PathVariable ns: String, @RequestParam(required = false) latest: String?, flash: RedirectAttributes) =
         act(ns, flash) { envs.recreate(user(auth), ns, latest != null); "Recreate queued" }
 
+    @PostMapping("/envs/{ns}/retry")
+    fun retry(auth: Authentication, @PathVariable ns: String, flash: RedirectAttributes) =
+        act(ns, flash) { envs.retry(user(auth), ns); "Retrying from the failed step" }
+
     @PostMapping("/envs/{ns}/delete")
     fun delete(auth: Authentication, @PathVariable ns: String, flash: RedirectAttributes) =
         act(ns, flash) { envs.delete(user(auth), ns); "Delete queued" }

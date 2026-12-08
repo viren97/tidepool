@@ -17,6 +17,8 @@ import dev.tidepool.server.store.EventRepository
 import dev.tidepool.server.store.JobKind
 import dev.tidepool.server.store.JobRecord
 import dev.tidepool.server.store.JobRepository
+import dev.tidepool.server.store.JobStatus
+import dev.tidepool.server.store.StepStatus
 import dev.tidepool.server.store.JobStepRepository
 import org.springframework.transaction.support.TransactionTemplate
 import java.time.Clock
@@ -217,6 +219,21 @@ class EnvService(
         }
         return schedule(ns)
     }
+
+    /**
+     * Runs the env's failed job again from the step that failed (backlog J1b): steps already done are kept, the job
+     * gets a fresh set of attempts and build-wait time. Only the env's latest job, so it can't overtake newer ones.
+     */
+    fun retry(user: String, ns: String): QueuedJob = tx.execute {
+        live(ns)
+        val job = jobs.findByNamespaceOrderByIdDesc(ns).firstOrNull() ?: conflict("$ns has no jobs to retry")
+        if (job.status != JobStatus.FAILED) conflict("Nothing to retry: $ns's last job (${job.kind}) is ${job.status}")
+        val failedStep = steps.findByJobIdOrderByPosition(job.id!!).firstOrNull { it.status == StepStatus.FAILED }?.name
+        jobs.save(job.copy(status = JobStatus.QUEUED, attempts = 0, error = null, runAfter = clock.instant(), startedAt = null, finishedAt = null,
+            lockedBy = null, lockedAt = null))
+        state.event(ns, "retried", "$ns: retrying ${job.kind}" + (failedStep?.let { " from step $it" } ?: "") + " (by @$user)", user)
+        QueuedJob(ns, job.id)
+    }!!
 
     /** `down` is for the env's owner or an admin (MVP.md §8). */
     fun delete(user: String, ns: String): QueuedJob {
