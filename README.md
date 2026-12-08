@@ -5,7 +5,8 @@ Pick the services and image tags you want, and Tidepool works out what they need
 Redis, other services), spins up an isolated namespace, deploys everything and hands you the URLs in
 Slack. When the day ends, it tears it all down.
 
-> **Status: design phase.** No code yet. The full plan is in [docs/MVP.md](docs/MVP.md).
+> **Status: MVP built** ([backlog](docs/BACKLOG.md)) and tested end to end locally ([results](docs/test-results.md)).
+> Not yet run on a real AWS account. The full plan is in [docs/MVP.md](docs/MVP.md).
 
 ---
 
@@ -84,9 +85,9 @@ To edit it, open [`docs/architecture/tidepool-hld.excalidraw`](docs/architecture
 | Repo | Purpose |
 |---|---|
 | **tidepool** (this repo) | Server, UI, Helm chart, Terraform, reusable GitHub build workflow, docs |
-| [tidepool-examples](https://github.com/viren97/tidepool-examples) | Three demo services (`web`, `orders-api`, `payments-api`) that show `tide.yaml` and the build workflow in action |
+| `examples/` in this repo | Three demo services (`web`, `orders-api`, `payments-api`) that show `tide.yaml` and the build workflow in action; each is a standalone build, as if in its own repo |
 
-### Planned layout
+### Layout
 ```
 tidepool/
   core/          domain model, tide.yaml parsing + validation, command grammar, naming rules
@@ -95,6 +96,8 @@ tidepool/
     helm/tidepool/       installs Tidepool on EKS
     terraform/aws/       EKS, ECR, DNS, cert, RDS, IAM
   .github/workflows/build-push-ecr.yml   reusable workflow for service repos
+  examples/      payments-api, orders-api, web: the demo services, each with its tide.yaml
+  scripts/       local/ (k3d setup), e2e/ (smoke test), ci/
   docs/
 ```
 
@@ -110,9 +113,23 @@ tidepool/
 
 Details for each stage are in [docs/MVP.md](docs/MVP.md).
 
+## Testing
+
+| What | Where | Results |
+|---|---|---|
+| Unit and integration tests (Postgres and k3s in Testcontainers) | `./gradlew build integrationTest`, on every PR | Each [CI run](../../actions/workflows/ci.yml)'s summary has a pass/fail table per module; the **test-reports** artifact has the HTML and JUnit XML |
+| Local end-to-end (k3d, local registry, the `examples/` services) | [docs/local-dev.md](docs/local-dev.md) | [docs/test-results.md](docs/test-results.md): latest run, smoke-test output, screenshots |
+| Smoke test against a test EKS | **e2e** workflow, started by hand | [docs/e2e-test-plan.md](docs/e2e-test-plan.md), with the acceptance checklist |
+
+![An env in the Tidepool UI after a local run](docs/testing/ui-env-detail.jpg)
+
 ## Docs
 - [docs/MVP.md](docs/MVP.md): MVP definition of done, architecture, namespaces, off-hours schedule,
-  GitHub integration, `tide.yaml`, setup guide, Slack commands, tech stack, milestones, improvement plan.
+  GitHub integration, `tide.yaml`, setup guide and troubleshooting, Slack commands, tech stack, milestones,
+  improvement plan.
+- [docs/local-dev.md](docs/local-dev.md): run all of it on a laptop (k3d, no AWS, GitHub or Slack).
+- [docs/test-results.md](docs/test-results.md) and [docs/e2e-test-plan.md](docs/e2e-test-plan.md): what was tested and how.
+- [docs/BACKLOG.md](docs/BACKLOG.md): what's built, chunk by chunk.
 
 ## License
 [Apache License 2.0](LICENSE). Fork it, change it, ship it.

@@ -1,0 +1,39 @@
+
+== create smoke-results with web
+
+== wait for READY (up to 1200 s)
+  PENDING 
+  PROVISIONING kafka
+  DEPLOYING payments-api: migrate
+  DEPLOYING payments-api
+  DEPLOYING orders-api: migrate
+  DEPLOYING orders-api
+  DEPLOYING web
+  READY 
+
+== URLs answer
+  http://orders-api-smoke-results.tide.localhost -> 404
+  http://web-smoke-results.tide.localhost -> 200
+
+== namespace and pods
+NAME                            READY   STATUS      RESTARTS   AGE
+kafka-0                         1/1     Running     0          2m11s
+kafka-topics-6krxp              0/1     Completed   0          2m11s
+orders-api-7dbdfb7bc5-qbqfk     1/1     Running     0          54s
+orders-api-migrate-v9dfb        0/1     Completed   0          71s
+payments-api-5ff4c9c94d-7w9wn   1/1     Running     0          107s
+payments-api-migrate-ftcv2      0/1     Completed   0          119s
+postgres-0                      1/1     Running     0          2m20s
+redis-6c97d89d5c-bwckh          1/1     Running     0          2m
+web-5dccf695f4-xqz85            1/1     Running     0          12s
+
+== refresh
+  UPDATING payments-api: migrate
+  UPDATING orders-api: migrate
+  READY 
+
+== extend
+
+== delete
+
+PASSED: smoke-results create → READY → URLs → refresh → extend → delete

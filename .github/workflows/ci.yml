@@ -44,13 +44,20 @@ jobs:
             if [ -f "${d}build.gradle.kts" ]; then ./gradlew -p "$d" build --no-daemon; fi
           done
 
+      # On every run, so a green build's results can be read too (README "Testing").
+      - name: Test summary
+        if: always()
+        run: scripts/ci/test-summary.sh >> "$GITHUB_STEP_SUMMARY"
+
       - name: Upload test reports
-        if: failure()
+        if: always()
         uses: actions/upload-artifact@v5
         with:
           name: test-reports
-          path: "**/build/reports/tests/"
-          retention-days: 7
+          path: |
+            **/build/reports/tests/
+            **/build/test-results/
+          retention-days: 30
 
   # Infra files are written and checked here, never applied by automation (backlog H7).
   infra:
