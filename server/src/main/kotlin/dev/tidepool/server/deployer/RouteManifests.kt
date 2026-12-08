@@ -15,7 +15,7 @@ object RouteManifests {
 
     fun host(service: String, namespace: String, baseDomain: String) = "$service-$namespace.$baseDomain"
 
-    fun url(service: String, namespace: String, baseDomain: String) = "https://${host(service, namespace, baseDomain)}"
+    fun url(service: String, namespace: String, baseDomain: String, scheme: String = "https") = "$scheme://${host(service, namespace, baseDomain)}"
 
     /** Null unless the service has `expose: true` and a port. */
     fun route(namespace: String, service: ResolvedService, baseDomain: String, ingressClass: String = DEFAULT_INGRESS_CLASS): Ingress? {

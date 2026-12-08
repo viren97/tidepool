@@ -38,6 +38,7 @@ import io.fabric8.kubernetes.client.KubernetesClientBuilder
 import org.kohsuke.github.GitHub
 import org.kohsuke.github.GitHubBuilder
 import org.springframework.boot.context.properties.ConfigurationProperties
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import software.amazon.awssdk.regions.Region
@@ -56,6 +57,10 @@ data class TidepoolProperties(
     val defaults: Defaults = Defaults(),
     /** Slack handles (without `@`) who may act on anyone's env, e.g. `down` (MVP.md §8). */
     val admins: Set<String> = emptySet(),
+    /** `http` only where nothing terminates TLS in front of Traefik (the local k3d setup). */
+    val urlScheme: String = "https",
+    /** Where Traefik runs; env NetworkPolicies let only it in (k3s: `kube-system`). */
+    val traefikNamespace: String = "traefik",
 ) {
     data class Aws(val region: String = "ap-south-1")
 
@@ -78,9 +83,11 @@ class EnvConfig {
     @Bean(destroyMethod = "close")
     fun kubernetesClient(): KubernetesClient = KubernetesClientBuilder().build()
 
+    @NotLocal
     @Bean(destroyMethod = "close")
     fun ecrClient(props: TidepoolProperties): EcrClient = EcrClient.builder().region(Region.of(props.aws.region)).build()
 
+    @NotLocal
     @Bean
     fun imageRegistry(ecr: EcrClient): ImageRegistry = EcrImageRegistry(ecr)
 
@@ -97,17 +104,20 @@ class EnvConfig {
     @Bean
     fun gitHubRepos(github: GitHub) = GitHubRepos(github)
 
+    @NotLocal
     @Bean
     fun buildTracker(github: GitHub) = BuildTracker(Hub4jBuildSource(github))
 
+    @NotLocal
     @Bean
     fun buildDispatcher(repos: GitHubRepos) = BuildDispatcher { repo, workflow, tag -> repos.dispatchBuild(repo, workflow, tag) }
 
+    @NotLocal
     @Bean
     fun tideFileSource(props: GitHubProperties, repos: GitHubRepos): TideFileSource = GitHubTideFileSource(props.serviceRepos(), repos)
 
     @Bean
-    fun envDeployer(client: KubernetesClient, props: TidepoolProperties): EnvDeployer = Fabric8EnvDeployer(client, DeployerSettings(props.baseDomain))
+    fun envDeployer(client: KubernetesClient, props: TidepoolProperties): EnvDeployer = Fabric8EnvDeployer(client, DeployerSettings(props.baseDomain, traefikNamespace = props.traefikNamespace, urlScheme = props.urlScheme))
 
     @Bean
     fun envState(envs: EnvRepository, recipes: EnvRecipeRepository, events: EventRepository, publisher: ApplicationEventPublisher): EnvState =
@@ -131,6 +141,7 @@ class EnvConfig {
     @Bean
     fun envEventBus(events: EventRepository) = EnvEventBus(EventRepositoryHistory(events))
 
+    @NotLocal
     @Bean
     fun serviceCatalog(props: GitHubProperties, tideFiles: TideFileSource, registry: ImageRegistry, builds: BuildTracker) =
         ServiceCatalog(props.serviceRepos(), tideFiles, registry, builds)
@@ -166,7 +177,7 @@ class EnvConfig {
         deployer: EnvDeployer,
         state: EnvState,
         props: TidepoolProperties,
-    ) = EnvDeployHandler(JobKind.REFRESH, tideFiles, registry, builds, dispatcher, deployer, state, props.baseDomain)
+    ) = EnvDeployHandler(JobKind.REFRESH, tideFiles, registry, builds, dispatcher, deployer, state, props.baseDomain, urlScheme = props.urlScheme)
 
     @Bean
     fun recreateEnvHandler(
@@ -177,7 +188,7 @@ class EnvConfig {
         deployer: EnvDeployer,
         state: EnvState,
         props: TidepoolProperties,
-    ) = EnvDeployHandler(JobKind.RECREATE, tideFiles, registry, builds, dispatcher, deployer, state, props.baseDomain)
+    ) = EnvDeployHandler(JobKind.RECREATE, tideFiles, registry, builds, dispatcher, deployer, state, props.baseDomain, urlScheme = props.urlScheme)
 
     @Bean
     fun createEnvHandler(
@@ -188,7 +199,7 @@ class EnvConfig {
         deployer: EnvDeployer,
         state: EnvState,
         props: TidepoolProperties,
-    ) = EnvDeployHandler(JobKind.CREATE, tideFiles, registry, builds, dispatcher, deployer, state, props.baseDomain)
+    ) = EnvDeployHandler(JobKind.CREATE, tideFiles, registry, builds, dispatcher, deployer, state, props.baseDomain, urlScheme = props.urlScheme)
 }
 
 /** [EnvDeployer] with the fabric8 [Deployer]. The Postgres password is kept in the env's own Secret. */
@@ -225,3 +236,9 @@ class Fabric8EnvDeployer(private val client: KubernetesClient, settings: Deploye
         client.namespaces().withName(namespace).edit { ns -> ns.also { it.metadata.annotations = (it.metadata.annotations ?: emptyMap()) + annotations } }
     }
 }
+
+/** On the beans that `tidepool.local.enabled` replaces with local ones (`LocalConfig`): ECR, GitHub builds, tide.yaml from GitHub. */
+@ConditionalOnProperty(name = ["tidepool.local.enabled"], havingValue = "false", matchIfMissing = true)
+@Retention(AnnotationRetention.RUNTIME)
+@Target(AnnotationTarget.FUNCTION)
+annotation class NotLocal
