@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('New env')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: nav}"></header>
+<main style="max-width:48rem">
+  <h1>New env</h1>
+  <p class="error" th:if="${error}" th:text="${error}"></p>
+  <form th:action="@{/envs}" method="post">
+    <h2>Services</h2>
+    <p class="muted">Services they require come along by themselves. No tag means the service's default (usually <code>main</code>).</p>
+    <div th:each="s : ${services}" class="card">
+      <label style="margin:0">
+        <input type="checkbox" th:name="'svc.' + ${s.name}" th:checked="${form.containsKey('svc.' + s.name)}" th:disabled="${s.problem != null}"
+               th:attr="hx-get=@{/envs/new/tags(svc=${s.name})},hx-target='#tags-' + ${s.name}" hx-trigger="change once">
+        <strong th:text="${s.name}">orders-api</strong>
+        <span class="muted" th:if="${!s.requires.isEmpty()}" th:text="'needs ' + ${#strings.listJoin(s.requires, ', ')}"></span>
+        <span class="error" th:if="${s.problem}" th:text="${s.problem}"></span>
+      </label>
+      <div th:id="'tags-' + ${s.name}"></div>
+    </div>
+    <p th:if="${services.isEmpty()}" class="muted">No services configured (<code>tidepool.github.services</code>).</p>
+
+    <h2>Options</h2>
+    <label>Name <span class="muted">(optional: <code>&lt;you&gt;-&lt;service&gt;-&lt;tag&gt;</code> otherwise)</span>
+      <input name="name" th:value="${form.get('name')}" placeholder="orders-pr-42" pattern="[a-z][a-z0-9-]{2,29}"></label>
+    <label>TTL
+      <select name="ttl">
+        <option th:each="t : ${ {'4h','24h','48h','72h','7d'} }" th:value="${t}" th:text="${t}" th:selected="${(form.get('ttl') ?: '24h') == t}"></option>
+      </select></label>
+    <label>Data
+      <select name="data">
+        <option value="">Each service's tide.yaml setting</option>
+        <option value="seed" th:selected="${form.get('data') == 'seed'}">seed</option>
+        <option value="empty" th:selected="${form.get('data') == 'empty'}">empty</option>
+      </select></label>
+    <label>Schedule
+      <select name="schedule">
+        <option th:each="s : ${schedules}" th:value="${s}" th:text="${s}" th:selected="${(form.get('schedule') ?: defaultSchedule) == s}"></option>
+      </select></label>
+    <label><input type="checkbox" name="recreateMorning" th:checked="${form.containsKey('recreateMorning')}"> Recreate it in the morning after the off-hours destroy</label>
+    <label><input type="checkbox" name="build" th:checked="${form.containsKey('build')}"> Start a build if an image doesn't exist yet</label>
+    <label><input type="checkbox" name="wait" th:checked="${form.containsKey('wait')}"> Wait for a newer build that's still running</label>
+    <button type="submit">Create env</button>
+  </form>
+
+  <div th:fragment="tags" th:if="${tags != null}">
+    <label style="margin:.5rem 0 0">Tag
+      <input th:name="'tag.' + ${svc}" th:list="'taglist-' + ${svc}" placeholder="main, pr-42, sha-ab12cd3"></label>
+    <datalist th:id="'taglist-' + ${svc}">
+      <option th:each="t : ${tags}" th:value="${t.tag}" th:text="${t.build}"></option>
+    </datalist>
+    <div class="muted" th:if="${!tags.isEmpty()}">
+      Recent: <span th:each="t, i : ${tags}" th:if="${i.index < 6}"><code th:text="${t.tag}"></code>
+        <a th:if="${t.buildUrl}" th:href="${t.buildUrl}" th:text="${t.build}" target="_blank" rel="noopener"></a><span th:unless="${t.buildUrl}" th:text="${t.build}"></span>&nbsp; </span>
+    </div>
+  </div>
+</main>
+</body>
+</html>
