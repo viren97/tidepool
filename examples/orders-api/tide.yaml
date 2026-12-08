@@ -1,0 +1,30 @@
+# How Tidepool runs orders-api in an env (MVP.md §5).
+service: orders-api
+image: <acct>.dkr.ecr.ap-south-1.amazonaws.com/orders-api
+github:
+  repo: acme/tidepool
+  workflow: example-orders-api.yml
+build:
+  timeout: 20m
+defaultTag: main
+port: 8080
+health: /healthz
+expose: true
+resources: { cpu: 250m, memory: 512Mi }
+
+requires:
+  services: [payments-api]
+  postgres:
+    database: orders
+    data: seed
+    migrate: ["java", "-jar", "app.jar", "--migrate-only"]
+    seed: seed/orders.sql
+  kafka:
+    topics: [order-created, order-paid]
+  redis: {}
+
+env:
+  DATABASE_URL: "{{ postgres.url }}"
+  KAFKA_BROKERS: "{{ kafka.brokers }}"
+  REDIS_URL: "{{ redis.url }}"
+  PAYMENTS_URL: "{{ services.payments-api.internalUrl }}"
