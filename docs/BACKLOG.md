@@ -115,3 +115,4 @@ Actions CI, and locally only when Docker is available.
 - [x] L1b. `scripts/local` (colima + k3d + registry + Postgres), smoke-test fixes, Kafka heap fix found by the first local run (2026-12-08)
 - [x] L2. Publish test results: docs/test-results.md with screenshots, CI test summary and reports on every run, README "Testing" (2026-12-08)
 - [x] L3. MVP.md §11: v1.0.x follow-ups found while building and testing (2026-12-08)
+- [x] L4. Local setup guide with screenshots, Slack messages rendered without Slack, `retried` live update on the env page (2026-12-08)

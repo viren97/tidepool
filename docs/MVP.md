@@ -708,6 +708,8 @@ Small fixes and gaps found while building it (backlog A–J) and on the first lo
 - **Path-filtered workflows** (as in `examples/`) only build `main` when that service's files change, so a
   fresh repo has no `main` image until the first change. Document it, or push `main` on the first install.
 - `GET /envs` answers with Spring's whitelabel 405 page (the list is `/`); redirect it.
+- **Unknown service names are accepted at first:** `/tide up order-api` (typo) answers "Creating …" and fails
+  only when the job resolves it. Check names against the service catalog before queueing, with the "did you mean" hint.
 
 **Security and ops**
 - **HTTP→HTTPS redirect at Traefik:** only `websecure` is configured; plain `http://` on port 80 isn't

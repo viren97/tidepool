@@ -118,10 +118,15 @@ Details for each stage are in [docs/MVP.md](docs/MVP.md).
 | What | Where | Results |
 |---|---|---|
 | Unit and integration tests (Postgres and k3s in Testcontainers) | `./gradlew build integrationTest`, on every PR | Each [CI run](../../actions/workflows/ci.yml)'s summary has a pass/fail table per module; the **test-reports** artifact has the HTML and JUnit XML |
-| Local end-to-end (k3d, local registry, the `examples/` services) | [docs/local-dev.md](docs/local-dev.md) | [docs/test-results.md](docs/test-results.md): latest run, smoke-test output, screenshots |
+| Local end-to-end (k3d, local registry, the `examples/` services) | [docs/local-dev.md](docs/local-dev.md), the setup guide with screenshots | [docs/test-results.md](docs/test-results.md): latest runs, smoke-test output, terminal transcript |
+| Slack messages without a workspace | `SlackPreviewIT` renders the bot's real messages | [docs/testing/slack-messages.html](docs/testing/slack-messages.html) |
 | Smoke test against a test EKS | **e2e** workflow, started by hand | [docs/e2e-test-plan.md](docs/e2e-test-plan.md), with the acceptance checklist |
 
-![An env in the Tidepool UI after a local run](docs/testing/ui-env-detail.jpg)
+| Local setup | Env in the UI | Slack messages (no workspace) |
+|---|---|---|
+| ![up.sh](docs/testing/local-setup/1-down-up.jpg) | ![Env ready](docs/testing/ui-env-ready.jpg) | ![Thread message](docs/testing/slack/thread-message.jpg) |
+
+Step by step with every screenshot: [docs/local-dev.md](docs/local-dev.md).
 
 ## Docs
 - [docs/MVP.md](docs/MVP.md): MVP definition of done, architecture, namespaces, off-hours schedule,
