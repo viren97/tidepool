@@ -1,0 +1,119 @@
+$ scripts/local/down.sh
+INFO[0000] Deleting cluster 'tidepool'                  
+INFO[0000] Deleting cluster network 'k3d-tidepool'      
+INFO[0000] Deleting 1 attached volumes...               
+INFO[0001] Removing cluster details from default kubeconfig... 
+INFO[0001] Removing standalone kubeconfig file (if there is one)... 
+INFO[0001] Successfully deleted cluster tidepool!       
+local Tidepool removed
+$ time scripts/local/up.sh
+== creating registry localhost:5001
+INFO[0000] Creating node 'k3d-tidepool-registry'        
+INFO[0000] Successfully created registry 'k3d-tidepool-registry' 
+INFO[0000] Starting node 'k3d-tidepool-registry'        
+INFO[0000] Successfully created registry 'k3d-tidepool-registry' 
+[k3d's registry usage hints trimmed]
+
+== creating k3d cluster tidepool (Traefik on localhost:80)
+INFO[0000] portmapping '80:80' targets the loadbalancer: defaulting to [servers:*:proxy agents:*:proxy] 
+INFO[0000] Prep: Network                                
+INFO[0000] Re-using existing network 'k3d-tidepool' (c9fb06572795982f67f748d2125290e3d1bcd99065ec05772062831853f6caca) 
+INFO[0000] Created image volume k3d-tidepool-images     
+INFO[0000] Starting new tools node...                   
+INFO[0000] Starting node 'k3d-tidepool-tools'           
+INFO[0001] Creating node 'k3d-tidepool-server-0'        
+INFO[0001] Creating LoadBalancer 'k3d-tidepool-serverlb' 
+INFO[0001] Using the k3d-tools node to gather environment information 
+INFO[0001] Starting new tools node...                   
+INFO[0001] Starting node 'k3d-tidepool-tools'           
+INFO[0002] Starting cluster 'tidepool'                  
+INFO[0002] Starting servers...                          
+INFO[0002] Starting node 'k3d-tidepool-server-0'        
+INFO[0007] All agents already running.                  
+INFO[0007] Starting helpers...                          
+INFO[0007] Starting node 'k3d-tidepool-serverlb'        
+INFO[0013] Injecting records for hostAliases (incl. host.k3d.internal) and for 4 network members into CoreDNS configmap... 
+INFO[0016] Cluster 'tidepool' created successfully!     
+INFO[0016] You can now use it like this:                
+kubectl cluster-info
+== starting Postgres for the server on localhost:5433
+== building localhost:5001/payments-api:main
+
+   pushed localhost:5001/payments-api:main
+== building localhost:5001/orders-api:main
+
+   pushed localhost:5001/orders-api:main
+== building localhost:5001/web:main
+
+   pushed localhost:5001/web:main
+
+Ready. Next:
+  scripts/local/server.sh          # Tidepool on http://localhost:8080 (sign in with any name)
+  TIDEPOOL_URL=http://localhost:8080 scripts/e2e/smoke.sh web
+Envs answer at http://<service>-<namespace>.tide.localhost
+real 19.26
+user 0.45
+sys 0.63
+$ scripts/local/server.sh
+2026-12-08T18:36:37.532 INFO d.t.server.TidepoolServerApplicationKt: Starting TidepoolServerApplicationKt using Java 21.0.13.1 with PID 21665 (~/tidepool/server/build/classes/ko
+2026-12-08T18:36:37.533 INFO d.t.server.TidepoolServerApplicationKt: The following 1 profile is active: "local"
+2026-12-08T18:36:38.863 INFO org.flywaydb.core.FlywayExecutor: Database: jdbc:postgresql://localhost:5433/tidepool (PostgreSQL 17.12)
+2026-12-08T18:36:38.988 INFO o.f.core.internal.command.DbMigrate: Successfully applied 5 migrations to schema "public", now at version v5 (execution time 00:00.025s)
+2026-12-08T18:36:39.202 WARN d.t.s.local.LocalConfig$$SpringCGLIB$$0: Local mode: tide.yaml from ~/tidepool/server/../examples, images from http://localhost:5001 (pulled as k3d-
+2026-12-08T18:36:39.603 INFO o.s.boot.tomcat.TomcatWebServer: Tomcat started on port 8080 (http) with context path '/'
+2026-12-08T18:36:39.609 INFO d.t.server.TidepoolServerApplicationKt: Started TidepoolServerApplicationKt in 2.233 seconds (process running for 2.372)
+$ k3d cluster list
+NAME       SERVERS   AGENTS   LOADBALANCER
+tidepool   1/1       0/0      true
+
+$ kubectl get nodes
+NAME                    STATUS   ROLES           AGE   VERSION
+k3d-tidepool-server-0   Ready    control-plane   97s   v1.36.4+k3s1
+
+$ curl -s localhost:5001/v2/_catalog
+{"repositories":["orders-api","payments-api","web"]}
+
+
+$ docker ps --format "table {{.Names}}	{{.Image}}	{{.Ports}}"
+NAMES                   IMAGE                            PORTS
+tidepool-postgres       postgres:17-alpine               0.0.0.0:5433->5432/tcp, [::]:5433->5432/tcp
+k3d-tidepool-tools      ghcr.io/k3d-io/k3d-tools:5.9.0   
+k3d-tidepool-serverlb   ghcr.io/k3d-io/k3d-proxy:5.9.0   0.0.0.0:80->80/tcp, [::]:80->80/tcp, 0.0.0.0:64681->6443/tcp
+k3d-tidepool-server-0   rancher/k3s:v1.36.4-k3s1         
+k3d-tidepool-registry   registry:2                       0.0.0.0:5001->5000/tcp
+$ kubectl get ns -l app.kubernetes.io/managed-by=tidepool
+NAME            STATUS   AGE
+checkout-demo   Active   3m59s
+
+$ kubectl -n checkout-demo get pods,svc,ingress
+NAME                                READY   STATUS      RESTARTS   AGE
+pod/kafka-0                         1/1     Running     0          3m28s
+pod/kafka-topics-zxf4n              0/1     Completed   0          3m28s
+pod/orders-api-58fd4b4fd7-ntj2j     1/1     Running     0          70s
+pod/orders-api-migrate-dd8dm        0/1     Completed   0          90s
+pod/payments-api-64679bc9f6-fvc65   1/1     Running     0          2m27s
+pod/payments-api-migrate-l56wx      0/1     Completed   0          2m43s
+pod/postgres-0                      1/1     Running     0          3m59s
+pod/redis-6c97d89d5c-9l6gh          1/1     Running     0          2m51s
+pod/web-56b6fbd84d-zxvwm            1/1     Running     0          4s
+
+NAME                   TYPE        CLUSTER-IP      EXTERNAL-IP   PORT(S)    AGE
+service/kafka          ClusterIP   10.43.221.133   <none>        9092/TCP   3m28s
+service/orders-api     ClusterIP   10.43.30.43     <none>        8080/TCP   70s
+service/payments-api   ClusterIP   10.43.94.162    <none>        8080/TCP   2m27s
+service/postgres       ClusterIP   10.43.26.77     <none>        5432/TCP   3m59s
+service/redis          ClusterIP   10.43.167.22    <none>        6379/TCP   2m51s
+service/web            ClusterIP   10.43.89.35     <none>        80/TCP     4s
+
+NAME                                   CLASS     HOSTS                                     ADDRESS      PORTS   AGE
+ingress.networking.k8s.io/orders-api   traefik   orders-api-checkout-demo.tide.localhost   172.18.0.4   80      2s
+ingress.networking.k8s.io/web          traefik   web-checkout-demo.tide.localhost          172.18.0.4   80      2s
+
+$ curl -s -o /dev/null -w "%{http_code}\n" http://web-checkout-demo.tide.localhost
+200
+
+$ curl -s http://orders-api-checkout-demo.tide.localhost/orders | jq -c ".[0:2]"
+[{"id":3,"item":"Desk lamp","amount":31.00,"status":"CREATED"},{"id":2,"item":"Notebook","amount":4.20,"status":"PAID"}]
+$ scripts/local/build.sh web feature-cart
+== building localhost:5001/web:feature-cart
+   pushed localhost:5001/web:feature-cart
