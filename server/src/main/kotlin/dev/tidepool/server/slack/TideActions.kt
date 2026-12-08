@@ -52,6 +52,12 @@ class TideActions(private val envs: EnvService, private val format: SlackFormat)
         return SlackMessage(text, blocks(text, buttons))
     }
 
+    /** `/tide down`: nothing is deleted until the button (with its own confirm dialog) is clicked. */
+    fun downConfirm(ns: String): SlackMessage {
+        val text = "Delete *$ns*? Its namespace and data go away."
+        return SlackMessage(text, blocks(text, listOf(delete(ns, "Delete $ns"))))
+    }
+
     /** The off-hours warning reply: `[Keep tonight] [Destroy now]`. */
     fun warningMessage(text: String, ns: String) = SlackMessage(text, blocks(text, listOf(button(KEEP, "Keep tonight", ns, primary = true), delete(ns, "Destroy now"))))
 

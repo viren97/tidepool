@@ -6,6 +6,7 @@ import dev.tidepool.core.command.ParseResult
 import dev.tidepool.server.envs.CreateEnvRequest
 import dev.tidepool.server.envs.EnvRequestException
 import dev.tidepool.server.envs.EnvService
+import dev.tidepool.server.envs.RefreshEnvRequest
 import dev.tidepool.server.envs.ServiceRef
 import org.slf4j.LoggerFactory
 
@@ -38,6 +39,29 @@ class TideCommands(private val envs: EnvService, private val slack: SlackApi, pr
         }
         is Command.Status -> SlackMessage(format.thread(envs.get(command.ns)))
         is Command.Urls -> SlackMessage(format.urls(envs.get(command.ns)))
+        is Command.Refresh -> {
+            envs.refresh(caller.handle, command.ns, RefreshEnvRequest(command.services.map { ServiceRef(it.name, it.tag) }, command.resetData, command.build))
+            val what = if (command.services.isEmpty()) "the latest images" else command.services.joinToString(", ") { it.name + (it.tag?.let { t -> ":$t" } ?: "") }
+            SlackMessage("Refreshing *${command.ns}* with $what${if (command.resetData) ", data reset" else ""}")
+        }
+        is Command.Extend -> {
+            envs.extend(caller.handle, command.ns, "${command.by.toMinutes()}m")
+            SlackMessage("Extending *${command.ns}* by ${short(command.by)}")
+        }
+        is Command.Down -> {
+            envs.get(command.ns) // unknown env → its message now, not after the click
+            actions.downConfirm(command.ns)
+        }
+        is Command.Logs -> {
+            envs.get(command.ns)
+            SlackMessage("<${format.envUrl(command.ns)}/logs/${command.service}|${command.service} logs in ${command.ns}>\n" +
+                "`kubectl -n ${command.ns} logs deploy/${command.service} -f`")
+        }
+        is Command.Keep -> SlackMessage(envs.keepTonight(caller.handle, command.ns).message)
+        is Command.Recreate -> {
+            envs.recreate(caller.handle, command.ns, command.latest)
+            SlackMessage("Recreating *${command.ns}* from its recipe${if (command.latest) " with the newest images" else ""}")
+        }
         else -> SlackMessage("`${command::class.simpleName!!.lowercase()}` isn't available in Slack yet. Use the web UI for now.")
     }
 
@@ -65,6 +89,13 @@ class TideCommands(private val envs: EnvService, private val slack: SlackApi, pr
             log.info("Couldn't post {} to {}: {}", queued.namespace, channel, e.message)
             SlackMessage(format.thread(env) + "\n_(Invite @tidepool to this channel for live updates.)_")
         }
+    }
+
+    /** `7d`, `24h`, `90m`, as typed. */
+    private fun short(d: java.time.Duration) = when {
+        d.toMinutes() % (24 * 60) == 0L && d.toDays() > 1 -> "${d.toDays()}d"
+        d.toMinutes() % 60 == 0L -> "${d.toHours()}h"
+        else -> "${d.toMinutes()}m"
     }
 
     private fun help(name: String?): SlackMessage {
