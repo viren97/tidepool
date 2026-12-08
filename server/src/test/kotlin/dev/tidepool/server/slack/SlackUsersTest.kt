@@ -5,24 +5,7 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 
-class TideCommandsTest {
-    private val asha = SlackCaller("U1", "asha", "asha@acme.com", null)
-    private val commands = TideCommands()
-
-    @Test
-    fun `help lists every command and explains one`() {
-        val all = commands.handle(asha, "C1", "").text
-        assertTrue(all.contains("/tide up <svc[:tag]>") && all.contains("/tide schedule"), all)
-        assertEquals(all, commands.handle(asha, "C1", "help").text)
-        val up = commands.handle(asha, "C1", "help up").text
-        assertTrue(up.contains("Creates an env in a new namespace") && up.contains("Example: `/tide up orders-api:pr-42"), up)
-    }
-
-    @Test
-    fun `parse errors come back as the parser's message`() {
-        assertEquals("Unknown command \"upp\". Did you mean \"up\"?", commands.handle(asha, "C1", "upp web").text)
-    }
-
+class SlackUsersTest {
     @Test
     fun `slack users map to handles by email and respect allowed domains`() {
         val api = object : SlackApi {
