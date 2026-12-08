@@ -48,9 +48,11 @@ class JobRunnerIT @Autowired constructor(
         override val kind = JobKind.CREATE
         val ran = mutableListOf<String>()
         val failures = mutableMapOf<String, Int>()
+        val sleeps = mutableMapOf<String, Long>()
         override fun steps(job: JobRecord) = listOf("a", "b", "c")
         override fun run(job: JobRecord, step: String): String {
             ran += "${job.namespace}/$step"
+            sleeps[step]?.let { Thread.sleep(it) }
             val left = failures[step] ?: 0
             if (left > 0) {
                 failures[step] = left - 1
@@ -76,6 +78,7 @@ class JobRunnerIT @Autowired constructor(
         jdbc.update("DELETE FROM envs")
         handler.ran.clear()
         handler.failures.clear()
+        handler.sleeps.clear()
     }
 
     private fun job(ns: String, kind: JobKind = JobKind.CREATE): JobRecord {
@@ -175,5 +178,33 @@ class JobRunnerIT @Autowired constructor(
         assertEquals(JobStatus.FAILED, failed.status)
         assertEquals("No handler for EXTEND jobs", failed.error)
         assertNotEquals(null, failed.finishedAt)
+    }
+
+    @Test
+    fun `a step that runs too long fails with its timeout and is retried`() {
+        val quick = JobRunner(jdbc, jobs, steps, listOf(handler), props.copy(stepTimeout = java.time.Duration.ofSeconds(1)))
+        val j = job("jobs-9")
+        handler.sleeps["b"] = 10_000
+        val started = System.nanoTime()
+        quick.runOnce()
+        assertTrue(System.nanoTime() - started < 5_000_000_000, "the step was cut off")
+        assertEquals("step 'b' took longer than 1s", jobs.findById(j.id!!).get().error)
+        assertEquals(JobStatus.QUEUED, jobs.findById(j.id!!).get().status)
+        assertEquals(StepStatus.FAILED, steps.findByJobIdOrderByPosition(j.id!!)[1].status)
+    }
+
+    @Test
+    fun `a long step keeps its lock fresh so no other worker takes the job`() {
+        val slow = JobRunner(jdbc, jobs, steps, listOf(handler), props.copy(staleAfter = java.time.Duration.ofSeconds(3)))
+        val other = JobRunner(jdbc, jobs, steps, listOf(handler), props.copy(staleAfter = java.time.Duration.ofSeconds(3)))
+        val j = job("jobs-10")
+        handler.sleeps["a"] = 4_500
+        val pool = Executors.newSingleThreadExecutor()
+        val run = pool.submit { slow.runOnce() }
+        Thread.sleep(4_000)
+        assertNull(tx.execute { other.claim() }, "lock was refreshed by the heartbeat")
+        run.get()
+        pool.shutdown()
+        assertEquals(JobStatus.SUCCEEDED, jobs.findById(j.id!!).get().status)
     }
 }

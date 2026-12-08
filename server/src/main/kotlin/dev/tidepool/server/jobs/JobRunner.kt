@@ -16,7 +16,10 @@ import java.net.InetAddress
 import java.time.Duration
 import java.time.Instant
 import java.util.UUID
+import java.util.concurrent.ExecutionException
 import java.util.concurrent.ExecutorService
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
 import java.util.concurrent.Executors
 import java.util.concurrent.Semaphore
 
@@ -29,6 +32,8 @@ data class JobProperties(
     /** A RUNNING job whose lock is older than this belongs to a dead worker and is taken over. */
     val staleAfter: Duration = Duration.ofMinutes(10),
     val retryBackoff: Duration = Duration.ofSeconds(30),
+    /** A step running longer than this fails (and is retried like any failure); handlers can set their own. */
+    val stepTimeout: Duration = Duration.ofMinutes(30),
 )
 
 /** Does the work of one job kind, step by step. Steps must be safe to run again (a retry repeats the failed step). */
@@ -41,6 +46,9 @@ interface JobHandler {
     /** Runs one step. Throw to fail it, or [StepWait] to run it again later. The returned text is stored as the step's detail. */
     fun run(job: JobRecord, step: String): String?
 
+    /** How long [step] may run before it fails; null means [JobProperties.stepTimeout]. */
+    fun timeout(step: String): Duration? = null
+
     /** Called once when the job has failed for good (after its last attempt). */
     fun failed(job: JobRecord, reason: String) {}
 }
@@ -50,6 +58,8 @@ open class PermanentJobFailure(message: String) : RuntimeException(message)
 
 /** Thrown by a step that can't finish yet (e.g. an image build is running): the job is re-queued without using an attempt. */
 class StepWait(val retryIn: Duration, val detail: String) : RuntimeException(detail)
+
+class StepTimeout(step: String, after: Duration) : RuntimeException("step '$step' took longer than ${FailureReasons.duration(after)}")
 
 /**
  * Runs jobs from the `jobs` table (backlog E3). A job is claimed with `FOR UPDATE SKIP LOCKED`, so
@@ -123,10 +133,10 @@ class JobRunner(
             current = steps.saveAll(handler.steps(job).mapIndexed { i, name -> JobStepRecord(jobId = job.id, position = i + 1, name = name) })
         }
         for (step in current.filter { it.status != StepStatus.DONE && it.status != StepStatus.SKIPPED }) {
-            jdbc.update("UPDATE jobs SET locked_at = ? WHERE id = ?", ts(Instant.now()), job.id) // heartbeat
+            heartbeat(job)
             val running = steps.save(step.copy(status = StepStatus.RUNNING, startedAt = Instant.now(), error = null))
             try {
-                val detail = handler.run(job, step.name)
+                val detail = runStep(handler, job, step.name)
                 steps.save(running.copy(status = StepStatus.DONE, detail = detail, finishedAt = Instant.now()))
             } catch (w: StepWait) {
                 steps.save(running.copy(status = StepStatus.PENDING, detail = w.detail))
@@ -136,7 +146,7 @@ class JobRunner(
                 )
                 return
             } catch (e: Exception) {
-                val reason = e.message ?: e.javaClass.simpleName
+                val reason = FailureReasons.readable(e)
                 log.warn("job {} ({} {}) step '{}' failed: {}", job.id, job.kind, job.namespace, step.name, reason)
                 steps.save(running.copy(status = StepStatus.FAILED, error = reason, finishedAt = Instant.now()))
                 if (e !is PermanentJobFailure && job.attempts < job.maxAttempts) {
@@ -149,6 +159,35 @@ class JobRunner(
             }
         }
         finish(job, JobStatus.SUCCEEDED, null)
+    }
+
+    /**
+     * Runs the step on its own virtual thread, bounded by its timeout, refreshing the job's lock meanwhile so a long step
+     * isn't mistaken for a dead worker's ([JobProperties.staleAfter]). On timeout the step's thread is interrupted.
+     */
+    private fun runStep(handler: JobHandler, job: JobRecord, step: String): String? {
+        val timeout = handler.timeout(step) ?: props.stepTimeout
+        val future = executor.submit<String?> { handler.run(job, step) }
+        val deadline = System.nanoTime() + timeout.toNanos()
+        val beat = (props.staleAfter.toMillis() / 3).coerceIn(1_000, 60_000)
+        while (true) {
+            val left = deadline - System.nanoTime()
+            if (left <= 0) {
+                future.cancel(true)
+                throw StepTimeout(step, timeout)
+            }
+            try {
+                return future.get(minOf(left, TimeUnit.MILLISECONDS.toNanos(beat)), TimeUnit.NANOSECONDS)
+            } catch (e: TimeoutException) {
+                heartbeat(job)
+            } catch (e: ExecutionException) {
+                throw e.cause ?: e
+            }
+        }
+    }
+
+    private fun heartbeat(job: JobRecord) {
+        jdbc.update("UPDATE jobs SET locked_at = ? WHERE id = ? AND locked_by = ?", ts(Instant.now()), job.id, workerId)
     }
 
     private fun retry(job: JobRecord, reason: String) {
