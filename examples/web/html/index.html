@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Acme shop · Tidepool example</title>
+  <style>
+    body { font: 15px/1.5 system-ui, sans-serif; max-width: 40rem; margin: 2rem auto; padding: 0 1rem; color: #1b2430; }
+    table { width: 100%; border-collapse: collapse; } td, th { text-align: left; padding: .4rem; border-bottom: 1px solid #e3e8ee; }
+    .PAID { color: #1a7f37; } .CREATED { color: #9a6700; } .muted { color: #6b7785; } .error { color: #cf222e; }
+    form { display: flex; gap: .5rem; margin: 1rem 0; } input { padding: .4rem; } button { padding: .4rem .9rem; }
+  </style>
+  <script src="config.js"></script>
+</head>
+<body>
+  <h1>Acme shop</h1>
+  <p class="muted">Orders from <code id="api"></code>. New orders turn PAID once payments-api has handled the Kafka event.</p>
+  <form id="new">
+    <input name="item" placeholder="Item" required>
+    <input name="amount" type="number" step="0.01" min="0.01" placeholder="Amount" required>
+    <button>Order</button>
+  </form>
+  <p id="error" class="error"></p>
+  <table><thead><tr><th>#</th><th>Item</th><th>Amount</th><th>Status</th></tr></thead><tbody id="orders"></tbody></table>
+  <script>
+    const api = window.TIDEPOOL_CONFIG.apiUrl.replace(/\/$/, '');
+    document.getElementById('api').textContent = api;
+    const error = document.getElementById('error');
+    async function load() {
+      try {
+        const orders = await (await fetch(api + '/orders')).json();
+        const rows = orders.map((o) => {
+          const tr = document.createElement('tr');
+          for (const [text, cls] of [[o.id], [o.item], [o.amount], [o.status, o.status]]) {
+            const td = document.createElement('td'); td.textContent = text; if (cls) td.className = cls; tr.append(td);
+          }
+          return tr;
+        });
+        document.getElementById('orders').replaceChildren(...rows);
+        error.textContent = '';
+      } catch (e) { error.textContent = "Can't reach orders-api: " + e; }
+    }
+    document.getElementById('new').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const f = new FormData(e.target);
+      const res = await fetch(api + '/orders', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ item: f.get('item'), amount: Number(f.get('amount')) }) });
+      if (!res.ok) { error.textContent = 'Order failed: ' + res.status; return; }
+      e.target.reset();
+      load();
+    });
+    load();
+    setInterval(load, 3000);
+  </script>
+</body>
+</html>
