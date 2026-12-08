@@ -4,7 +4,10 @@ import com.slack.api.bolt.App
 import com.slack.api.bolt.AppConfig
 import com.slack.api.bolt.socket_mode.SocketModeApp
 import com.slack.api.socket_mode.SocketModeClient
+import dev.tidepool.server.envs.EnvService
+import dev.tidepool.server.envs.TidepoolProperties
 import dev.tidepool.server.web.AuthProperties
+import dev.tidepool.server.web.Formats
 import org.slf4j.LoggerFactory
 import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression
 import org.springframework.boot.context.properties.ConfigurationProperties
@@ -23,6 +26,8 @@ data class SlackProperties(
     val statusChannel: String = "#tidepool-status",
     /** Channel ids where `/tide` may be used; empty means anywhere. */
     val allowedChannels: List<String> = emptyList(),
+    /** Where the UI is, for links; empty means `https://tidepool.<base-domain>`. */
+    val uiUrl: String = "",
 ) {
     val enabled get() = appToken.isNotBlank() && botToken.isNotBlank()
 }
@@ -76,15 +81,13 @@ class SlackConfig(props: SlackProperties) {
         if (!props.enabled) LoggerFactory.getLogger(javaClass).warn("Slack is off: set tidepool.slack.app-token and bot-token (MVP.md §6.4) to turn on /tide")
     }
 
-    @Bean
-    fun tideCommands() = TideCommands()
-
     /** Only with tokens: otherwise the server runs without Slack (the UI and API still work). */
     @Bean
     @ConditionalOnExpression("!'\${tidepool.slack.app-token:}'.isBlank() && !'\${tidepool.slack.bot-token:}'.isBlank()")
-    fun slackBot(props: SlackProperties, auth: AuthProperties, commands: TideCommands): SlackBot {
+    fun slackBot(props: SlackProperties, auth: AuthProperties, envs: EnvService, fmt: Formats, tidepool: TidepoolProperties): SlackBot {
         val app = App(AppConfig.builder().singleTeamBotToken(props.botToken).build())
         val api = BoltSlackApi(app.client())
-        return SlackBot(props, SlackUsers(api, auth.allowedEmailDomains), commands, app)
+        val format = SlackFormat(fmt, props.uiUrl.ifBlank { "https://tidepool.${tidepool.baseDomain}" }.trimEnd('/'))
+        return SlackBot(props, SlackUsers(api, auth.allowedEmailDomains), TideCommands(envs, api, format), app)
     }
 }
