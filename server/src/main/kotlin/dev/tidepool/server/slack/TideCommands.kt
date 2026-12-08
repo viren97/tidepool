@@ -13,7 +13,7 @@ import org.slf4j.LoggerFactory
  * `/tide …` (MVP.md §8): parses the text, runs the command for the caller and returns the reply. Slack-free,
  * so it is tested directly; [SlackBot] only moves text in and replies out.
  */
-class TideCommands(private val envs: EnvService, private val slack: SlackApi, private val format: SlackFormat) {
+class TideCommands(private val envs: EnvService, private val slack: SlackApi, private val format: SlackFormat, private val actions: TideActions) {
     private val log = LoggerFactory.getLogger(javaClass)
 
     fun handle(caller: SlackCaller, channel: String, text: String): SlackMessage =
@@ -58,7 +58,7 @@ class TideCommands(private val envs: EnvService, private val slack: SlackApi, pr
         ))
         val env = envs.get(queued.namespace)
         return try {
-            val ts = slack.post(channel, SlackMessage(format.thread(env)))
+            val ts = slack.post(channel, actions.threadMessage(env))
             envs.linkSlack(queued.namespace, channel, ts, caller.email)
             SlackMessage("Creating *${queued.namespace}*: follow it in the channel or at ${format.envUrl(queued.namespace)}")
         } catch (e: Exception) {
