@@ -60,6 +60,9 @@ interface EnvState {
     fun setStatus(namespace: String, status: EnvStatus, detail: String? = null)
     /** Records a lifecycle event (MVP.md §7). */
     fun event(namespace: String, type: String, message: String)
+
+    /** An event done by a person (who is stored as its actor). */
+    fun event(namespace: String, type: String, message: String, actor: String?) = event(namespace, type, message)
     fun saveRecipe(namespace: String, recipe: Recipe)
     fun recipe(namespace: String): Recipe?
     fun setExpiry(namespace: String, expiresAt: Instant)

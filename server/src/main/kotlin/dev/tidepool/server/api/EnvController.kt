@@ -7,6 +7,7 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter
 import dev.tidepool.server.envs.EnvRequestException
 import dev.tidepool.server.envs.EnvService
 import dev.tidepool.server.envs.EnvView
+import dev.tidepool.server.envs.Kept
 import dev.tidepool.server.envs.QueuedJob
 import dev.tidepool.server.envs.RefreshEnvRequest
 import dev.tidepool.server.web.TidepoolUser
@@ -73,6 +74,10 @@ class EnvController(private val envs: EnvService, private val bus: EnvEventBus) 
     @ResponseStatus(HttpStatus.ACCEPTED)
     fun extend(auth: Authentication, @PathVariable ns: String, @RequestBody req: ExtendRequest): QueuedJob =
         envs.extend(auth.user(), ns, req.ttl)
+
+    /** `keep <ns> --tonight`: done at once, so `200` with the new keep-until rather than a job. */
+    @PostMapping("/{ns}/keep")
+    fun keep(auth: Authentication, @PathVariable ns: String): Kept = envs.keepTonight(auth.user(), ns)
 
     @DeleteMapping("/{ns}")
     @ResponseStatus(HttpStatus.ACCEPTED)

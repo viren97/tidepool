@@ -76,7 +76,8 @@ Actions CI, and locally only when Docker is available.
 - [x] F1. "Sign in with Slack" (Spring Security OAuth2/OIDC) + layout template (2026-12-05)
 - [x] F2. Env list page (namespace, owner, status, TTL, schedule, URLs) (2026-12-05)
 - [x] F3. Create form: service picker, tag picker with build status, name, TTL, schedule, recreate-morning (2026-12-08)
-- [ ] F4. Env detail page: live steps via SSE, build progress + links, URLs, actions (refresh/extend/keep/recreate/delete)
+- [x] F4a. `keep --tonight` in the service and API (`POST /api/v1/envs/{ns}/keep`), with the weekly per-user limit (2026-12-08)
+- [ ] F4b. Env detail page: live steps via SSE, build progress + links, URLs, actions (refresh/extend/keep/recreate/delete)
 - [ ] F5. Log view per service (follow mode)
 
 ## G. Slack

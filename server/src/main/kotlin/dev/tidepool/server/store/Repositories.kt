@@ -39,5 +39,8 @@ interface EventRepository : ListCrudRepository<EventRecord, Long> {
     /** For SSE without `Last-Event-ID`: the most recent events, newest first. */
     fun findTop50ByNamespaceOrderByIdDesc(namespace: String): List<EventRecord>
 
+    /** `keep --tonight` uses per user per week. */
+    fun countByTypeAndActorAndCreatedAtGreaterThanEqual(type: String, actor: String, since: java.time.Instant): Int
+
     fun existsByNamespaceAndTypeAndCreatedAtGreaterThanEqual(namespace: String, type: String, since: java.time.Instant): Boolean
 }
