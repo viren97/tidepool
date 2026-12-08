@@ -39,6 +39,11 @@ data:
         slack-client-id: ${clientId:}
         slack-client-secret: ${clientSecret:}
         allowed-email-domains: {{ .Values.slack.allowedEmailDomains | toJson }}
+      slack:
+        app-token: ${appToken:}
+        bot-token: ${botToken:}
+        status-channel: {{ .Values.slack.statusChannel | quote }}
+        allowed-channels: {{ .Values.slack.allowedChannels | toJson }}
       {{- with .Values.schedules }}
       schedules:
         {{- toYaml . | nindent 8 }}

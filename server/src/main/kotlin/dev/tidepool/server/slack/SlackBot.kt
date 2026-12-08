@@ -1,0 +1,90 @@
+package dev.tidepool.server.slack
+
+import com.slack.api.bolt.App
+import com.slack.api.bolt.AppConfig
+import com.slack.api.bolt.socket_mode.SocketModeApp
+import com.slack.api.socket_mode.SocketModeClient
+import dev.tidepool.server.web.AuthProperties
+import org.slf4j.LoggerFactory
+import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression
+import org.springframework.boot.context.properties.ConfigurationProperties
+import org.springframework.boot.context.properties.EnableConfigurationProperties
+import org.springframework.context.SmartLifecycle
+import org.springframework.context.annotation.Bean
+import org.springframework.context.annotation.Configuration
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executors
+
+/** `tidepool.slack` (MVP.md §6.4); the tokens come from the `tidepool/slack` secret. Without both tokens Slack is off. */
+@ConfigurationProperties("tidepool.slack")
+data class SlackProperties(
+    val appToken: String = "",
+    val botToken: String = "",
+    val statusChannel: String = "#tidepool-status",
+    /** Channel ids where `/tide` may be used; empty means anywhere. */
+    val allowedChannels: List<String> = emptyList(),
+) {
+    val enabled get() = appToken.isNotBlank() && botToken.isNotBlank()
+}
+
+/**
+ * The Slack app in Socket Mode (backlog G1): no public endpoint, the server dials out to Slack. `/tide` is acked at
+ * once (Slack allows 3 s) and answered through its response URL when the command has run.
+ */
+class SlackBot(private val props: SlackProperties, private val users: SlackUsers, private val commands: TideCommands, val app: App) :
+    SmartLifecycle {
+    private val log = LoggerFactory.getLogger(javaClass)
+    private val workers: ExecutorService = Executors.newVirtualThreadPerTaskExecutor()
+    private var socket: SocketModeApp? = null
+
+    init {
+        app.command("/tide") { req, ctx ->
+            val p = req.payload
+            if (props.allowedChannels.isNotEmpty() && p.channelId !in props.allowedChannels && p.channelName !in props.allowedChannels) {
+                return@command ctx.ack("Tidepool isn't enabled in this channel. Use one of: ${props.allowedChannels.joinToString(", ")}")
+            }
+            workers.submit {
+                val reply = try {
+                    commands.handle(users.caller(p.userId), p.channelId, p.text.orEmpty())
+                } catch (e: SlackUserException) {
+                    SlackMessage(e.message!!)
+                }
+                ctx.respond { r -> r.responseType(if (reply.inChannel) "in_channel" else "ephemeral").text(reply.text).blocks(reply.blocks.ifEmpty { null }) }
+            }
+            ctx.ack()
+        }
+    }
+
+    override fun start() {
+        socket = SocketModeApp(props.appToken, SocketModeClient.Backend.JavaWebSocket, app).also { it.startAsync() }
+        log.info("Slack bot connected in Socket Mode")
+    }
+
+    override fun stop() {
+        socket?.stop()
+        socket = null
+        workers.shutdown()
+    }
+
+    override fun isRunning() = socket != null
+}
+
+@Configuration
+@EnableConfigurationProperties(SlackProperties::class)
+class SlackConfig(props: SlackProperties) {
+    init {
+        if (!props.enabled) LoggerFactory.getLogger(javaClass).warn("Slack is off: set tidepool.slack.app-token and bot-token (MVP.md §6.4) to turn on /tide")
+    }
+
+    @Bean
+    fun tideCommands() = TideCommands()
+
+    /** Only with tokens: otherwise the server runs without Slack (the UI and API still work). */
+    @Bean
+    @ConditionalOnExpression("!'\${tidepool.slack.app-token:}'.isBlank() && !'\${tidepool.slack.bot-token:}'.isBlank()")
+    fun slackBot(props: SlackProperties, auth: AuthProperties, commands: TideCommands): SlackBot {
+        val app = App(AppConfig.builder().singleTeamBotToken(props.botToken).build())
+        val api = BoltSlackApi(app.client())
+        return SlackBot(props, SlackUsers(api, auth.allowedEmailDomains), commands, app)
+    }
+}

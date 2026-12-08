@@ -6,6 +6,7 @@ aws-sdk = "2.60.0"
 hub4j = "1.330"
 htmx = "2.0.6"
 slack-bolt = "1.45.3"
+java-websocket = "1.6.0"
 
 [libraries]
 spring-boot-bom = { module = "org.springframework.boot:spring-boot-dependencies", version.ref = "spring-boot" }
@@ -17,6 +18,8 @@ spring-boot-starter-oauth2-client = { module = "org.springframework.boot:spring-
 spring-boot-starter-thymeleaf = { module = "org.springframework.boot:spring-boot-starter-thymeleaf" }
 spring-security-test = { module = "org.springframework.security:spring-security-test" }
 webjars-locator = { module = "org.webjars:webjars-locator-lite" }
+slack-bolt-socket-mode = { module = "com.slack.api:bolt-socket-mode", version.ref = "slack-bolt" }
+java-websocket = { module = "org.java-websocket:Java-WebSocket", version.ref = "java-websocket" }
 htmx = { module = "org.webjars.npm:htmx.org", version.ref = "htmx" }
 hibernate-validator = { module = "org.hibernate.validator:hibernate-validator" }
 kotlin-reflect = { module = "org.jetbrains.kotlin:kotlin-reflect" }

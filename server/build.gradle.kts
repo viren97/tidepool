@@ -40,6 +40,9 @@ dependencies {
     // GitHub (MVP.md §9): App auth, Actions runs, jobs and dispatch.
     implementation(libs.hub4j.github.api)
 
+    implementation(libs.slack.bolt.socket.mode)
+    implementation(libs.java.websocket)
+
     testImplementation(libs.spring.boot.starter.test)
     testImplementation(libs.spring.security.test)
     testImplementation(libs.fabric8.server.mock)

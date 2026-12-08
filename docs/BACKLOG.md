@@ -81,7 +81,7 @@ Actions CI, and locally only when Docker is available.
 - [x] F5. Log view per service (follow mode) (2026-12-08)
 
 ## G. Slack
-- [ ] G1. Bolt for Java in Socket Mode wired into Spring; `/tide help`
+- [x] G1. Bolt for Java in Socket Mode wired into Spring; `/tide help` (2026-12-08)
 - [ ] G2. `/tide up`, `ls`, `status`, `urls` via the command parser → REST layer
 - [ ] G3. Live thread message: one message updated with `chat.update` on each event
 - [ ] G4. Buttons: Open, Extend 24h, Refresh, Delete (with confirm), Keep tonight, Recreate
