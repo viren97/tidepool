@@ -1,7 +1,8 @@
 # Tidepool — MVP plan (AWS + GitHub + Slack)
 
-> **Status:** design. Nothing is built yet. The setup steps and commands below describe the **target
-> behaviour**. Each section names the milestone (M0–M5) that makes it real.
+> **Status:** built (backlog A–J in [BACKLOG.md](BACKLOG.md)); setup guide §6 checked against the code on 2026-12-08.
+> Not yet run on a real AWS account: Terraform and Helm are validated in CI only. Try it on a laptop with
+> [local-dev.md](local-dev.md); the end-to-end checks are in [e2e-test-plan.md](e2e-test-plan.md).
 
 ## 0. Scope in one line
 
@@ -483,7 +484,7 @@ schedules:                           # full options in §3.5
       workingHours: { days: [MON, TUE, WED, THU, FRI], start: "09:00", end: "20:00" }
       offHours: destroy
       warnBefore: 30m
-admins: [platform-lead@acme.com]
+admins: [platform-lead]                # Slack handles without @: may act on anyone's env
 ```
 
 ```bash
@@ -508,6 +509,23 @@ kubectl -n tidepool rollout status deploy/tidepool-server
 7. Off-hours check: run `/tide schedule smoke-2 --set test-5min`, using a test schedule whose working
    hours end 5 minutes from now. You should get the warning, see the namespace disappear and the env
    show as `SLEEPING_DESTROYED`. Then `/tide recreate smoke-2` should bring it back with the same URL.
+
+### 6.7 Troubleshooting
+
+| Symptom | Likely cause | Check / fix |
+|---|---|---|
+| `tidepool-server` pod stuck in `Init` | The secrets init container can't read Secrets Manager | `kubectl -n tidepool logs deploy/tidepool-server -c secrets`; the Pod Identity association for role `tidepool-server`; the secret has a value (`aws secretsmanager get-secret-value --secret-id tidepool/github`) |
+| `/tide` gets no answer | Socket Mode not connected | Server log line `Slack bot connected in Socket Mode`; `appToken` is the `xapp-…` token with `connections:write`; the app is installed to the workspace |
+| "Sign in with Slack" fails with `redirect_uri` | The Slack app's redirect URL differs from the UI's host | It must be exactly `https://tidepool.<baseDomain>/login/oauth2/code/slack` |
+| Env `FAILED` at `images`: "no image … in ECR" | The tag was never built or pushed | Run name has `tidepool.tag=<tag>` (§4.1); the workflow pushed to the repo in `tide.yaml`'s `image`; or use `--build` |
+| Env stays `WAITING_FOR_BUILD` | No matching run, or the webhook doesn't arrive | GitHub App → **Advanced** → recent deliveries to `/api/github/webhook` (a failed signature check means `webhookSecret` differs); the run name has `tidepool.tag=<tag>` |
+| Env `FAILED` at a migrate Job | The service's migration failed | The failure reason names the Job; `kubectl -n <ns> logs job/<svc>-migrate`; fix the image, then **Retry** |
+| A service never gets ready | Readiness probe path or port wrong in `tide.yaml`, or it's waiting for a dependency | `kubectl -n <ns> describe pod -l app.kubernetes.io/name=<svc>`; the env's **logs** page |
+| Kafka consumers keep disconnecting; events never arrive | Broker restarting | `kubectl -n <ns> get pod kafka-0`: `OOMKilled` means the heap is over the memory limit (fixed by `KAFKA_HEAP_OPTS`, backlog L1b); raise the namespace LimitRange if you changed it |
+| URL answers `404 page not found` (plain text) | Traefik has no route: the service isn't `expose: true`, or the Ingress is missing | `kubectl -n <ns> get ingress`; `expose` and `port` in `tide.yaml` |
+| URL answers 502/504 | Route exists but the pod isn't ready, or a NetworkPolicy blocks Traefik | `tidepool.traefikNamespace` must be where Traefik runs (`traefik` with this Terraform, `kube-system` on k3s) |
+| Env not destroyed at night | Kept, `always-on`, or the scheduler isn't running | Events on the env page (`kept`) and its schedule (`/tide schedule <ns>`) |
+| `/tide up` says "You have N envs (max M)" or "at its limit" | `maxEnvsPerUser` or `maxEnvs` reached | `/tide ls`; delete old envs or raise `defaults` in Helm values |
 
 ---
 
