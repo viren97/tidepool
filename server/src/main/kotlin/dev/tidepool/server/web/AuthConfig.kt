@@ -5,6 +5,7 @@ import jakarta.servlet.http.HttpServletRequest
 import jakarta.servlet.http.HttpServletResponse
 import org.slf4j.LoggerFactory
 import org.springframework.boot.context.properties.ConfigurationProperties
+import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import org.springframework.http.HttpStatus
@@ -67,7 +68,9 @@ const val USER_HEADER = "X-Tidepool-User"
 @Configuration
 class AuthConfig {
 
+    /** Only in a web server: contexts without one (job-runner tests) have no `HttpSecurity`. */
     @Bean
+    @ConditionalOnWebApplication
     fun securityFilterChain(http: HttpSecurity, props: AuthProperties): SecurityFilterChain {
         val api = RequestMatcher { it.requestURI.startsWith("/api/") }
         http
