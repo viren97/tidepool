@@ -36,6 +36,8 @@ class EnvListController(private val envs: EnvService) {
     }
 }
 
+data class TextPart(val text: String, val link: Boolean)
+
 /** Formatting helpers for templates: `${@fmt.left(env.expiresAt)}`. */
 @Component("fmt")
 class Formats(private val clock: Clock = Clock.systemUTC()) {
@@ -59,6 +61,9 @@ class Formats(private val clock: Clock = Clock.systemUTC()) {
             else -> "${it.toMinutes()}m ago"
         }
     }
+
+    /** Text split so URLs can be rendered as links: `${@fmt.parts(step.detail)}`. */
+    fun parts(text: String?): List<TextPart> = text.orEmpty().split(Regex("(?<=\\s)|(?=\\s)")).map { TextPart(it, it.startsWith("https://") || it.startsWith("http://")) }
 
     fun time(at: Instant?): String = at?.let { time.format(it.atZone(ZoneId.of("UTC"))) + " UTC" } ?: ""
 }

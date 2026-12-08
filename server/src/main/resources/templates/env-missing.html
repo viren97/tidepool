@@ -1,0 +1,8 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Not found')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: nav}"></header>
+<main><h1>Not found</h1><p class="error" th:text="${error}"></p><p><a th:href="@{/}">All envs</a></p></main>
+</body>
+</html>
