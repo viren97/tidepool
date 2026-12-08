@@ -46,6 +46,15 @@ data class RefreshEnvRequest(val services: List<ServiceRef> = emptyList(), val r
 
 data class QueuedJob(val namespace: String, val jobId: Long)
 
+data class EnvSchedule(
+    val namespace: String,
+    val schedule: String,
+    val zone: java.time.ZoneId,
+    val recreateMorning: Boolean,
+    val keepUntil: Instant?,
+    val plan: dev.tidepool.core.schedule.SchedulePlan,
+)
+
 /** `keep --tonight` answer: when tonight's destroy is skipped until, and the line to show the user. */
 data class Kept(val namespace: String, val keepUntil: Instant, val message: String)
 
@@ -164,8 +173,8 @@ class EnvService(
         if (env.status == EnvStatus.SLEEPING_DESTROYED) conflict("$ns is already asleep for the night: use recreate")
         val now = clock.instant()
         val evaluator = ScheduleEvaluator(schedules)
-        val state = EnvScheduleState(env.awakeSince ?: env.createdAt, env.expiresAt, env.keepUntil, env.recreateMorning)
-        val zone = schedule.timezone ?: java.time.ZoneOffset.UTC
+        val state = env.scheduleState()
+        val zone = env.scheduleZone(schedule)
         val used = events.countByTypeAndActorAndCreatedAtGreaterThanEqual(KEPT, user, evaluator.weekStart(now, zone))
         evaluator.keepRefusal(used)?.let { conflict(it) }
         val until = evaluator.keepTonightUntil(schedule, state, now)
@@ -177,11 +186,36 @@ class EnvService(
     }!!
 
     /** Remembers the Slack message that tracks the env, so its updates edit that message (MVP.md §7). */
-    fun linkSlack(ns: String, channel: String, ts: String, ownerEmail: String? = null) {
+    fun linkSlack(ns: String, channel: String, ts: String, ownerEmail: String? = null, ownerTz: java.time.ZoneId? = null) {
         tx.execute {
             val env = live(ns)
-            envs.save(env.copy(slackChannel = channel, slackThreadTs = ts, ownerEmail = ownerEmail ?: env.ownerEmail, updatedAt = clock.instant()))
+            envs.save(env.copy(slackChannel = channel, slackThreadTs = ts, ownerEmail = ownerEmail ?: env.ownerEmail,
+                ownerTz = ownerTz?.id ?: env.ownerTz, updatedAt = clock.instant()))
         }
+    }
+
+    /** An env's schedule and its next night (`/tide schedule <ns>`): null plan times mean "not by schedule". */
+    fun schedule(ns: String): EnvSchedule {
+        val env = live(ns)
+        val schedule = schedules.get(env.schedule) ?: conflict("$ns has unknown schedule ${env.schedule}")
+        return EnvSchedule(env.namespace, schedule.name, env.scheduleZone(schedule), env.recreateMorning, env.keepUntil,
+            ScheduleEvaluator(schedules).plan(schedule, env.scheduleState()))
+    }
+
+    /** `/tide schedule <ns> --set S --recreate-morning on|off`: owner or admin; takes effect on the next sweep. */
+    fun setSchedule(user: String, ns: String, schedule: String?, recreateMorning: Boolean?): EnvSchedule {
+        tx.execute {
+            val env = live(ns)
+            if (user != env.owner && user !in props.admins) {
+                throw EnvRequestException(EnvRequestException.Kind.FORBIDDEN, "Only @${env.owner} or an admin can change $ns's schedule")
+            }
+            if (schedule != null && schedules.get(schedule) == null) {
+                bad("Unknown schedule \"$schedule\". Schedules: ${schedules.definitions.keys.sorted().joinToString(", ")}")
+            }
+            envs.save(env.copy(schedule = schedule ?: env.schedule, recreateMorning = recreateMorning ?: env.recreateMorning, updatedAt = clock.instant()))
+            state.event(ns, "schedule_changed", "$ns schedule set by @$user: ${schedule ?: env.schedule}, recreate-morning ${if (recreateMorning ?: env.recreateMorning) "on" else "off"}", user)
+        }
+        return schedule(ns)
     }
 
     /** `down` is for the env's owner or an admin (MVP.md §8). */
