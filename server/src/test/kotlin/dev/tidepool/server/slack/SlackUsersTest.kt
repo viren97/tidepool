@@ -14,6 +14,7 @@ class SlackUsersTest {
                 "U2" -> SlackUser(id, "eve@evil.io", null)
                 else -> SlackUser(id, null, null)
             }
+            override fun userIdByEmail(email: String) = null
             override fun post(channel: String, message: SlackMessage, threadTs: String?) = "1"
             override fun update(channel: String, ts: String, message: SlackMessage) {}
         }

@@ -177,8 +177,11 @@ class EnvService(
     }!!
 
     /** Remembers the Slack message that tracks the env, so its updates edit that message (MVP.md §7). */
-    fun linkSlack(ns: String, channel: String, ts: String) {
-        tx.execute { envs.save(live(ns).copy(slackChannel = channel, slackThreadTs = ts, updatedAt = clock.instant())) }
+    fun linkSlack(ns: String, channel: String, ts: String, ownerEmail: String? = null) {
+        tx.execute {
+            val env = live(ns)
+            envs.save(env.copy(slackChannel = channel, slackThreadTs = ts, ownerEmail = ownerEmail ?: env.ownerEmail, updatedAt = clock.instant()))
+        }
     }
 
     /** `down` is for the env's owner or an admin (MVP.md §8). */
