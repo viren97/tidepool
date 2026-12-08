@@ -105,6 +105,7 @@ Actions CI, and locally only when Docker is available.
 - [x] I4. Build workflows per service with path filters, calling the reusable workflow (2026-12-08)
 
 ## J. Hardening
-- [ ] J1. Failure handling: step timeouts, readable failure reasons, retry from failed step
+- [x] J1a. Step timeouts with a heartbeat while a step runs; readable failure reasons (2026-12-08)
+- [ ] J1b. Retry a failed job from its failed step (API, UI button, Slack button)
 - [ ] J2. End-to-end test plan + GitHub Actions job against a test EKS (manual trigger only)
 - [ ] J3. Docs: setup guide checked against the real code, troubleshooting section
