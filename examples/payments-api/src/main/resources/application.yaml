@@ -1,0 +1,13 @@
+# DATABASE_URL, PGUSER, PGPASSWORD and KAFKA_BROKERS come from Tidepool (tide.yaml env); the defaults are for a laptop.
+spring:
+  application.name: payments-api
+  datasource:
+    url: jdbc:${DATABASE_URL:postgresql://localhost:5432/payments}
+    username: ${PGUSER:postgres}
+    password: ${PGPASSWORD:postgres}
+  kafka:
+    bootstrap-servers: ${KAFKA_BROKERS:localhost:9092}
+    consumer.auto-offset-reset: earliest
+management:
+  endpoint.health.probes.enabled: true
+  endpoints.web.exposure.include: health
