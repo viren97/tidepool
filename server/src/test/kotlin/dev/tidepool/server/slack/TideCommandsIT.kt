@@ -70,4 +70,29 @@ class TideCommandsIT @Autowired constructor(private val envs: EnvService, privat
         assertEquals("slack-ls-1 has no public URLs yet", commands.handle(caller("pia"), "C1", "urls slack-ls-1").text)
         assertEquals("No Tidepool env named slack-ls-2. Did you mean slack-ls-1?", commands.handle(caller("pia"), "C1", "status slack-ls-2").text)
     }
+
+    @Test
+    fun `refresh, extend, down, logs, keep and recreate`() {
+        val q = caller("quinn")
+        commands.handle(q, "C1", "up web --name slack-g6-1")
+        assertEquals("slack-g6-1 hasn't finished its first deploy yet", commands.handle(q, "C1", "refresh slack-g6-1").text)
+        state.saveRecipe("slack-g6-1", Recipe(listOf(ServiceImage("web", "main", "sha256:w")), null))
+        assertEquals("Refreshing *slack-g6-1* with web:pr-7, data reset", commands.handle(q, "C1", "refresh slack-g6-1 web:pr-7 --reset-data").text)
+        assertEquals("Refreshing *slack-g6-1* with the latest images", commands.handle(q, "C1", "refresh slack-g6-1").text)
+        assertEquals("Extending *slack-g6-1* by 24h", commands.handle(q, "C1", "extend slack-g6-1 24h").text)
+        assertEquals("Extending *slack-g6-1* by 2d", commands.handle(q, "C1", "extend slack-g6-1 2d").text)
+
+        val down = commands.handle(q, "C1", "down slack-g6-1")
+        assertEquals("Delete *slack-g6-1*? Its namespace and data go away.", down.text)
+        assertEquals(2, down.blocks.size)
+        assertTrue(commands.handle(q, "C1", "down slack-g6-9").text.startsWith("No Tidepool env named slack-g6-9"))
+
+        assertEquals("<https://tidepool.tide.acme.dev/envs/slack-g6-1/logs/web|web logs in slack-g6-1>\n`kubectl -n slack-g6-1 logs deploy/web -f`",
+            commands.handle(q, "C1", "logs slack-g6-1 web").text)
+        assertTrue(commands.handle(q, "C1", "keep slack-g6-1 --tonight").text.startsWith("slack-g6-1 kept tonight by @quinn"))
+        assertEquals("keep needs --tonight: /tide keep slack-g6-1 --tonight", commands.handle(q, "C1", "keep slack-g6-1").text)
+        assertEquals("slack-g6-1 is running, not asleep: use refresh", commands.handle(q, "C1", "recreate slack-g6-1").text)
+        repo.save(repo.findById("slack-g6-1").get().copy(status = EnvStatus.SLEEPING_DESTROYED))
+        assertEquals("Recreating *slack-g6-1* from its recipe with the newest images", commands.handle(q, "C1", "recreate slack-g6-1 --latest").text)
+    }
 }
