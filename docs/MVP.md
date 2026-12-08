@@ -690,6 +690,44 @@ Estimates assume one developer working with Claude. Each milestone ends with a d
 
 ## 11. Improvement plan (after MVP)
 
+### v1.0.x: Follow-ups found while building and testing the MVP (≈1 week)
+Small fixes and gaps found while building it (backlog A–J) and on the first local end-to-end run (L1,
+[test-results.md](test-results.md)). None blocks the MVP's definition of done.
+
+**Correctness**
+- **Quota race:** the per-user and total env limits are counted, then the env is inserted. Both run in one
+  transaction, but at READ COMMITTED two `/tide up` at the same moment can both pass. Fix with a row lock or a unique constraint per user.
+- **Keep and schedule changes reach the namespace late:** `keep --tonight` and `schedule --set` update the
+  database at once, but the namespace annotations are only rewritten on the next deploy. The scheduler reads
+  the database, so behaviour is right; `kubectl get ns -o yaml` shows stale values until then.
+- **Which nights were summarized is kept in memory:** a server restart around the destroy time can post
+  that night's `#tidepool-status` summary twice or not at all. Record it in the database.
+- **A build workflow without `tidepool.tag=<tag>` in its run name (§4.3)** isn't found, so a missing image
+  fails at once instead of waiting for the build. Check each service's workflow when its `tide.yaml` is read,
+  and say what's missing.
+- **Path-filtered workflows** (as in `examples/`) only build `main` when that service's files change, so a
+  fresh repo has no `main` image until the first change. Document it, or push `main` on the first install.
+- `GET /envs` answers with Spring's whitelabel 405 page (the list is `/`); redirect it.
+
+**Security and ops**
+- **HTTP→HTTPS redirect at Traefik:** only `websecure` is configured; plain `http://` on port 80 isn't
+  redirected. Add the `web` entry point's redirect in the Traefik Helm values.
+- **`tidepool-viewers` is cluster-wide read-only:** EKS access entries can't select namespaces by label.
+  Scope it with a ClusterRole bound per env namespace by the deployer.
+- **Read Secrets Manager from the app** (Spring Cloud AWS) instead of the init container copying it to files,
+  so rotating a secret doesn't need a pod restart.
+- **The RDS master password is in Terraform state:** switch to `manage_master_user_password` (RDS-managed
+  secret) and point `tidepool/rds` at it.
+- **Off-hours times for the requester:** the warning and summary use the schedule's timezone; show the
+  requester's own (Slack `tz`) next to it.
+
+**Testing**
+- **Run the local setup in CI:** k3d in GitHub Actions with `scripts/local/up.sh` and `smoke.sh`, on pushes
+  to `main`. It would have caught the Kafka OOM (fixed in L1b) before any real cluster did.
+- **Install the Helm chart in k3d** in that job; today Helm is only linted and rendered.
+- **Resource sanity test:** a unit test that every built-in dependency's JVM heap (Kafka) fits the namespace
+  LimitRange default, so a change to either can't bring the OOM back.
+
 ### v1.1: Data, safety and the CLI (≈2–3 weeks)
 - **Snapshots:** `snapshot create <ns> --name X`, then `up … --data snapshot:X`. `pg_dump` and Redis
   RDB files go to **S3**. A mandatory anonymisation SQL script runs on any snapshot made from
