@@ -53,3 +53,8 @@ ingress:
   # UI, API (both behind "Sign in with Slack") and the HMAC-verified GitHub webhook.
   paths:
     - /
+
+# Only for a test install the e2e workflow runs against (docs/e2e-test-plan.md): lets API calls name their
+# user in the X-Tidepool-User header. Never on a shared install: anyone who reaches the API could act as anyone.
+e2e:
+  trustUserHeader: false

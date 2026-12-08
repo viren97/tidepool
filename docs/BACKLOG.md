@@ -107,5 +107,5 @@ Actions CI, and locally only when Docker is available.
 ## J. Hardening
 - [x] J1a. Step timeouts with a heartbeat while a step runs; readable failure reasons (2026-12-08)
 - [x] J1b. Retry a failed job from its failed step (API, UI button, Slack button) (2026-12-08)
-- [ ] J2. End-to-end test plan + GitHub Actions job against a test EKS (manual trigger only)
+- [x] J2. End-to-end test plan + GitHub Actions job against a test EKS (manual trigger only) (2026-12-08)
 - [ ] J3. Docs: setup guide checked against the real code, troubleshooting section

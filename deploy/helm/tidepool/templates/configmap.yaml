@@ -39,6 +39,8 @@ data:
         slack-client-id: ${clientId:}
         slack-client-secret: ${clientSecret:}
         allowed-email-domains: {{ .Values.slack.allowedEmailDomains | toJson }}
+        # Test installs only (the e2e smoke test): trust X-Tidepool-User on API calls.
+        trust-user-header: {{ .Values.e2e.trustUserHeader }}
       slack:
         app-token: ${appToken:}
         bot-token: ${botToken:}
