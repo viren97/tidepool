@@ -49,6 +49,8 @@ object KafkaManifests {
         "KAFKA_TRANSACTION_STATE_LOG_MIN_ISR" to "1",
         "KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS" to "0",
         "KAFKA_LOG_DIRS" to DATA_DIR,
+        // The image defaults to -Xmx1G, over the namespace LimitRange default (512Mi): the broker gets OOMKilled.
+        "KAFKA_HEAP_OPTS" to "-Xms256m -Xmx256m",
     )
 
     fun statefulSet(namespace: String, image: String = DEFAULT_IMAGE): StatefulSet = StatefulSetBuilder()

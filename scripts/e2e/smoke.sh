@@ -18,8 +18,9 @@ CURL_OPTS=(${E2E_CURL_OPTS:-})               # e.g. -k for a self-signed local c
 step() { printf '\n== %s\n' "$*"; }
 fail() { printf 'FAILED: %s\n' "$*" >&2; exit 1; }
 api() { # method path [json]
-  curl -sS -X "$1" -H "X-Tidepool-User: $USER_NAME" -H 'Content-Type: application/json' ${3:+-d "$3"} \
-    -w '\n%{http_code}' "$URL/api/v1/envs$2"
+  local args=(-sS -X "$1" -H "X-Tidepool-User: $USER_NAME" -H 'Content-Type: application/json' -w '\n%{http_code}')
+  if [ $# -ge 3 ]; then args+=(--data "$3"); fi
+  curl "${args[@]}" "$URL/api/v1/envs$2"
 }
 expect() { # wanted-status response
   local code="${2##*$'\n'}"; [ "$code" = "$1" ] || fail "HTTP $code (wanted $1): ${2%$'\n'*}"
@@ -37,7 +38,11 @@ wait_for() { # wanted-status timeout
 }
 
 step "create $NS with $SERVICE"
-expect 202 "$(api POST "" "{\"services\":[{\"name\":\"${SERVICE%%:*}\"$( [[ $SERVICE == *:* ]] && printf ',"tag":"%s"' "${SERVICE#*:}")}],\"name\":\"$NS\",\"ttl\":\"2h\"}")" >/dev/null
+# Built with printf: inline {…,…} JSON inside $( ) gets brace-expanded by macOS's bash 3.2.
+svc_name="${SERVICE%%:*}"
+if [[ $SERVICE == *:* ]]; then tag_json="$(printf ',"tag":"%s"' "${SERVICE#*:}")"; else tag_json=""; fi
+body="$(printf '{"services":[{"name":"%s"%s}],"name":"%s","ttl":"2h"}' "$svc_name" "$tag_json" "$NS")"
+expect 202 "$(api POST "" "$body")" >/dev/null
 trap 'echo "(cleaning up $NS)"; api DELETE "/$NS" >/dev/null 2>&1 || true' EXIT
 
 step "wait for READY (up to $READY_TIMEOUT s)"
@@ -46,10 +51,14 @@ wait_for READY "$READY_TIMEOUT"
 step "URLs answer"
 urls="$(api GET "/$NS" | sed '$d' | jq -r '.urls[]')"
 [ -n "$urls" ] || fail "no URLs (is $SERVICE exposed?)"
+# Any answer from the app counts (an API may have no page at /); Traefik's own 404 or a 502–504 means no route
+# or no healthy pod behind it.
 for u in $urls; do
-  code="$(curl -sS ${CURL_OPTS[@]+"${CURL_OPTS[@]}"} -o /dev/null -w '%{http_code}' --max-time 20 "$u" || true)"
+  res="$(curl -sS ${CURL_OPTS[@]+"${CURL_OPTS[@]}"} -w '\n%{http_code}' --max-time 20 "$u" || printf '\n000')"
+  code="${res##*$'\n'}"
   printf '  %s -> %s\n' "$u" "$code"
-  [ "$code" -ge 200 ] && [ "$code" -lt 400 ] || fail "$u answered $code"
+  case "$code" in 000|502|503|504) fail "$u answered $code";; esac
+  if [ "$code" = 404 ] && [[ $res == "404 page not found"* ]]; then fail "$u: no route (Traefik 404)"; fi
 done
 
 step "namespace and pods"
@@ -57,12 +66,14 @@ kubectl get namespace "$NS" >/dev/null || fail "namespace $NS missing"
 kubectl -n "$NS" get pods
 
 step "refresh"
-expect 202 "$(api POST "/$NS/refresh" '{}')" >/dev/null
+empty_body='{}'
+expect 202 "$(api POST "/$NS/refresh" "$empty_body")" >/dev/null
 sleep 5
 wait_for READY 600
 
 step "extend"
-expect 202 "$(api POST "/$NS/extend" '{"ttl":"1h"}')" >/dev/null
+extend_body='{"ttl":"1h"}'
+expect 202 "$(api POST "/$NS/extend" "$extend_body")" >/dev/null
 
 step "delete"
 expect 202 "$(api DELETE "/$NS")" >/dev/null

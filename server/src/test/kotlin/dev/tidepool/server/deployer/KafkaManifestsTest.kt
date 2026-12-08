@@ -26,6 +26,8 @@ class KafkaManifestsTest {
         assertEquals("PLAINTEXT://kafka.orders-pr-42.svc:9092", env["KAFKA_ADVERTISED_LISTENERS"])
         assertEquals("1@localhost:9093", env["KAFKA_CONTROLLER_QUORUM_VOTERS"])
         assertEquals("1", env["KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR"])
+        // Fits the namespace LimitRange default (512Mi); the image default -Xmx1G gets OOMKilled.
+        assertEquals("-Xms256m -Xmx256m", env["KAFKA_HEAP_OPTS"])
         assertEquals(1, sts.spec.replicas)
         assertEquals(9092, c.readinessProbe.tcpSocket.port.intVal)
         assertEquals("data", sts.spec.template.spec.volumes.single { it.emptyDir != null }.name)
