@@ -20,4 +20,12 @@ class FormatsTest {
         assertEquals("3h ago", fmt.ago(now - Duration.ofHours(3)))
         assertEquals("8 Dec 10:00 UTC", fmt.time(now))
     }
+
+    @Test
+    fun `parts mark URLs so templates can link them`() {
+        val parts = fmt.parts("orders-api:pr-42 build 3/5 · https://github.com/acme/orders-api/actions/runs/8")
+        assertEquals("orders-api:pr-42 build 3/5 · https://github.com/acme/orders-api/actions/runs/8", parts.joinToString("") { it.text })
+        assertEquals(listOf("https://github.com/acme/orders-api/actions/runs/8"), parts.filter { it.link }.map { it.text })
+        assertEquals(emptyList<TextPart>(), fmt.parts(null).filter { it.link })
+    }
 }
