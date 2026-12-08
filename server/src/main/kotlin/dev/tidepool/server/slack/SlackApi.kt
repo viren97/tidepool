@@ -13,6 +13,9 @@ data class SlackUser(val id: String, val email: String?, val zone: ZoneId?)
 interface SlackApi {
     fun user(id: String): SlackUser
 
+    /** For mentions; null when nobody in the workspace has that email. */
+    fun userIdByEmail(email: String): String?
+
     /** Posts and returns the message's `ts`. */
     fun post(channel: String, message: SlackMessage, threadTs: String? = null): String
 
@@ -24,6 +27,11 @@ class BoltSlackApi(private val client: MethodsClient) : SlackApi {
         val res = client.usersInfo { it.user(id) }
         check(res.isOk) { "users.info failed: ${res.error}" }
         return SlackUser(id, res.user.profile?.email, res.user.tz?.let { runCatching { ZoneId.of(it) }.getOrNull() })
+    }
+
+    override fun userIdByEmail(email: String): String? {
+        val res = client.usersLookupByEmail { it.email(email) }
+        return if (res.isOk) res.user.id else null
     }
 
     override fun post(channel: String, message: SlackMessage, threadTs: String?): String {

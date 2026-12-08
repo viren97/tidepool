@@ -9,6 +9,8 @@ class FakeSlack(private val failPostsTo: Set<String> = emptySet()) : SlackApi {
 
     override fun user(id: String) = SlackUser(id, "$id@acme.com", null)
 
+    override fun userIdByEmail(email: String) = "U-" + email.substringBefore('@')
+
     override fun post(channel: String, message: SlackMessage, threadTs: String?): String {
         if (channel in failPostsTo) error("not_in_channel")
         val ts = "1700000000.%06d".format(posts.size + 1)

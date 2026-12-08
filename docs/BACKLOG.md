@@ -83,7 +83,7 @@ Actions CI, and locally only when Docker is available.
 ## G. Slack
 - [x] G1. Bolt for Java in Socket Mode wired into Spring; `/tide help` (2026-12-08)
 - [x] G2. `/tide up`, `ls`, `status`, `urls` via the command parser → REST layer (2026-12-08)
-- [ ] G3. Live thread message: one message updated with `chat.update` on each event
+- [x] G3. Live thread message: one message updated with `chat.update` on each event (2026-12-08)
 - [ ] G4. Buttons: Open, Extend 24h, Refresh, Delete (with confirm), Keep tonight, Recreate
 - [ ] G5. `#tidepool-status` notifier + per-service `notify.channel` + nightly summary
 - [ ] G6. Remaining commands: `refresh`, `extend`, `down`, `logs`, `keep`, `recreate`, `schedule`, `services`, `images`, `builds`; Slack user → Tidepool user by email

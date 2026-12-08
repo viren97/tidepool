@@ -59,7 +59,7 @@ class TideCommands(private val envs: EnvService, private val slack: SlackApi, pr
         val env = envs.get(queued.namespace)
         return try {
             val ts = slack.post(channel, SlackMessage(format.thread(env)))
-            envs.linkSlack(queued.namespace, channel, ts)
+            envs.linkSlack(queued.namespace, channel, ts, caller.email)
             SlackMessage("Creating *${queued.namespace}*: follow it in the channel or at ${format.envUrl(queued.namespace)}")
         } catch (e: Exception) {
             log.info("Couldn't post {} to {}: {}", queued.namespace, channel, e.message)
