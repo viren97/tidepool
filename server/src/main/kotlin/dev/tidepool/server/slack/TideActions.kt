@@ -27,6 +27,7 @@ class TideActions(private val envs: EnvService, private val format: SlackFormat)
             KEEP -> envs.keepTonight(caller.handle, ns).message
             RECREATE -> { envs.recreate(caller.handle, ns, false); "Recreating $ns from its recipe" }
             DELETE -> { envs.delete(caller.handle, ns); "Deleting $ns" }
+            RETRY -> { envs.retry(caller.handle, ns); "Retrying $ns from the failed step" }
             else -> "Unknown button $actionId"
         }
     } catch (e: EnvRequestException) {
@@ -43,6 +44,7 @@ class TideActions(private val envs: EnvService, private val format: SlackFormat)
             if (env.status == EnvStatus.SLEEPING_DESTROYED) {
                 add(button(RECREATE, "Recreate now", ns, primary = true))
             } else {
+                if (env.lastJob?.status == "FAILED") add(button(RETRY, "Retry", ns, primary = true))
                 add(button(EXTEND, "Extend 24h", ns))
                 if (env.status == EnvStatus.READY || env.status == EnvStatus.FAILED) add(button(REFRESH, "Refresh", ns))
                 add(button(KEEP, "Keep tonight", ns))
@@ -81,6 +83,7 @@ class TideActions(private val envs: EnvService, private val format: SlackFormat)
         const val KEEP = "tide_keep"
         const val RECREATE = "tide_recreate"
         const val DELETE = "tide_delete"
-        val ALL = listOf(EXTEND, REFRESH, KEEP, RECREATE, DELETE)
+        const val RETRY = "tide_retry"
+        val ALL = listOf(EXTEND, REFRESH, KEEP, RECREATE, DELETE, RETRY)
     }
 }

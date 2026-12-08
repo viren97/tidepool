@@ -75,6 +75,11 @@ class EnvController(private val envs: EnvService, private val bus: EnvEventBus) 
     fun extend(auth: Authentication, @PathVariable ns: String, @RequestBody req: ExtendRequest): QueuedJob =
         envs.extend(auth.user(), ns, req.ttl)
 
+    /** Runs the env's failed last job again from its failed step (backlog J1b). */
+    @PostMapping("/{ns}/retry")
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    fun retry(auth: Authentication, @PathVariable ns: String): QueuedJob = envs.retry(auth.user(), ns)
+
     /** `keep <ns> --tonight`: done at once, so `200` with the new keep-until rather than a job. */
     @PostMapping("/{ns}/keep")
     fun keep(auth: Authentication, @PathVariable ns: String): Kept = envs.keepTonight(auth.user(), ns)

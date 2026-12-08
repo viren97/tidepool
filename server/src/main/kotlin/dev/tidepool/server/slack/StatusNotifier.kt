@@ -108,7 +108,7 @@ class StatusNotifier(
         val EMOJI = mapOf(
             "created" to "🆕", "waiting_for_build" to "🔨", "ready" to "🟢", "failed" to "🔴", "refreshed" to "🔄",
             "expiring" to "⏰", "offhours_warning" to "🌙", "destroyed" to "😴", "recreated" to "🌅", "deleted" to "🗑",
-            "kept" to "🌙", "extended" to "⏩",
+            "kept" to "🌙", "extended" to "⏩", "retried" to "🔁",
         )
     }
 }

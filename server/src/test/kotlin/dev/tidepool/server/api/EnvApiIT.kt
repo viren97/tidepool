@@ -32,6 +32,8 @@ class EnvApiIT(@Value("\${local.server.port}") private val port: Int) {
 
     @Autowired lateinit var jobs: JobRepository
     @Autowired lateinit var state: EnvState
+    @Autowired lateinit var steps: dev.tidepool.server.store.JobStepRepository
+    @Autowired lateinit var events: dev.tidepool.server.store.EventRepository
 
     private val http = HttpClient.newHttpClient()
 
@@ -84,6 +86,27 @@ class EnvApiIT(@Value("\${local.server.port}") private val port: Int) {
         assertEquals(200, call("POST", "/keep-c/keep", "lena").statusCode())
 
         assertEquals("keep-on is on always-on, which never destroys envs at night", call("POST", "/keep-on/keep", "lena").detail())
+    }
+
+    @Test
+    fun `retry requeues the failed last job from its failed step`() {
+        call("POST", "", "rita", """{"services":[{"name":"web"}],"name":"retry-1"}""")
+        assertEquals("Nothing to retry: retry-1's last job (CREATE) is QUEUED", call("POST", "/retry-1/retry", "rita").detail())
+
+        val job = jobs.findByNamespaceOrderByIdDesc("retry-1").single()
+        steps.saveAll(listOf("resolve" to "DONE", "images" to "DONE", "deploy" to "FAILED", "ready" to "PENDING").mapIndexed { i, (name, status) ->
+            dev.tidepool.server.store.JobStepRecord(jobId = job.id!!, position = i + 1, name = name, status = dev.tidepool.server.store.StepStatus.valueOf(status))
+        })
+        jobs.save(job.copy(status = dev.tidepool.server.store.JobStatus.FAILED, attempts = 3, error = "deploy: boom", finishedAt = java.time.Instant.now()))
+
+        val res = call("POST", "/retry-1/retry", "sid")
+        assertEquals(202, res.statusCode(), res.body())
+        val again = jobs.findById(job.id!!).get()
+        assertEquals(dev.tidepool.server.store.JobStatus.QUEUED to 0, again.status to again.attempts)
+        assertEquals(null, again.error)
+        assertEquals(listOf("DONE", "DONE", "FAILED", "PENDING"), steps.findByJobIdOrderByPosition(job.id!!).map { it.status.name })
+        assertEquals("retry-1: retrying CREATE from step deploy (by @sid)", events.findTop50ByNamespaceOrderByIdDesc("retry-1").first().message)
+        assertEquals("Nothing to retry: retry-1's last job (CREATE) is QUEUED", call("POST", "/retry-1/retry", "sid").detail())
     }
 
     @Test
