@@ -37,7 +37,13 @@ data class SlackProperties(
  * The Slack app in Socket Mode (backlog G1): no public endpoint, the server dials out to Slack. `/tide` is acked at
  * once (Slack allows 3 s) and answered through its response URL when the command has run.
  */
-class SlackBot(private val props: SlackProperties, private val users: SlackUsers, private val commands: TideCommands, val app: App) :
+class SlackBot(
+    private val props: SlackProperties,
+    private val users: SlackUsers,
+    private val commands: TideCommands,
+    private val actions: TideActions,
+    val app: App,
+) :
     SmartLifecycle {
     private val log = LoggerFactory.getLogger(javaClass)
     private val workers: ExecutorService = Executors.newVirtualThreadPerTaskExecutor()
@@ -59,6 +65,26 @@ class SlackBot(private val props: SlackProperties, private val users: SlackUsers
             }
             ctx.ack()
         }
+    }
+
+    init {
+        // Buttons: acked at once; the result goes only to the person who clicked (the thread message updates itself).
+        for (id in TideActions.ALL) {
+            app.blockAction(id) { req, ctx ->
+                val p = req.payload
+                val ns = p.actions.first().value
+                workers.submit {
+                    val text = try {
+                        actions.handle(users.caller(p.user.id), id, ns)
+                    } catch (e: SlackUserException) {
+                        e.message!!
+                    }
+                    ctx.respond { r -> r.responseType("ephemeral").replaceOriginal(false).text(text) }
+                }
+                ctx.ack()
+            }
+        }
+        app.blockAction(TideActions.OPEN) { _, ctx -> ctx.ack() } // a link button; Slack opens the URL
     }
 
     override fun start() {
@@ -91,7 +117,8 @@ class SlackConfig(props: SlackProperties) {
     fun slackBot(props: SlackProperties, auth: AuthProperties, envs: EnvService, format: SlackFormat): SlackBot {
         val app = App(AppConfig.builder().singleTeamBotToken(props.botToken).build())
         val api = BoltSlackApi(app.client())
-        return SlackBot(props, SlackUsers(api, auth.allowedEmailDomains), TideCommands(envs, api, format), app)
+        val actions = TideActions(envs, format)
+        return SlackBot(props, SlackUsers(api, auth.allowedEmailDomains), TideCommands(envs, api, format, actions), actions, app)
     }
 
     @Bean
@@ -101,5 +128,5 @@ class SlackConfig(props: SlackProperties) {
     @Bean
     @ConditionalOnExpression(SLACK_ON)
     fun slackThreads(bot: SlackBot, envs: EnvService, repo: EnvRepository, format: SlackFormat) =
-        SlackThreads(envs, repo, BoltSlackApi(bot.app.client()), format, Executors.newVirtualThreadPerTaskExecutor())
+        SlackThreads(envs, repo, BoltSlackApi(bot.app.client()), TideActions(envs, format), Executors.newVirtualThreadPerTaskExecutor())
 }

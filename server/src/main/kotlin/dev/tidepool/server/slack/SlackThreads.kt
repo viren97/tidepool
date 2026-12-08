@@ -21,7 +21,7 @@ class SlackThreads(
     private val envs: EnvService,
     private val repo: EnvRepository,
     private val api: SlackApi,
-    private val format: SlackFormat,
+    private val actions: TideActions,
     private val executor: Executor,
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
@@ -36,7 +36,7 @@ class SlackThreads(
             try {
                 val env = repo.findById(event.namespace).orElse(null) ?: return@execute
                 refresh(env)
-                if (event.type == OffHoursScheduler.WARNING) reply(env, "${mention(env)} ${event.message}")
+                if (event.type == OffHoursScheduler.WARNING) reply(env, actions.warningMessage("${mention(env)} ${event.message}", env.namespace))
             } catch (e: Exception) {
                 log.warn("Couldn't update the Slack thread of {}: {}", event.namespace, e.message)
             }
@@ -53,15 +53,15 @@ class SlackThreads(
     fun refresh(env: EnvRecord) {
         val channel = env.slackChannel ?: return
         val ts = env.slackThreadTs ?: return
-        val text = if (env.status == EnvStatus.DELETED) "🗑 *${env.namespace}* deleted" else format.thread(envs.get(env.namespace))
-        if (sent.put(env.namespace, text) == text) return
-        api.update(channel, ts, SlackMessage(text))
+        val message = if (env.status == EnvStatus.DELETED) SlackMessage("🗑 *${env.namespace}* deleted") else actions.threadMessage(envs.get(env.namespace))
+        if (sent.put(env.namespace, message.text) == message.text) return
+        api.update(channel, ts, message)
         if (env.status == EnvStatus.DELETED) sent.remove(env.namespace)
     }
 
-    private fun reply(env: EnvRecord, text: String) {
+    private fun reply(env: EnvRecord, message: SlackMessage) {
         val channel = env.slackChannel ?: return
-        api.post(channel, SlackMessage(text), threadTs = env.slackThreadTs)
+        api.post(channel, message, threadTs = env.slackThreadTs)
     }
 
     private fun mention(env: EnvRecord) =

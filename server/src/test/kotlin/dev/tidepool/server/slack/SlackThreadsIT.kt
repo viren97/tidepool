@@ -23,8 +23,8 @@ import org.springframework.context.annotation.Import
 class SlackThreadsIT @Autowired constructor(private val envs: EnvService, private val repo: EnvRepository) {
     private val slack = FakeSlack()
     private val format = SlackFormat(Formats(), "https://tidepool.tide.acme.dev")
-    private val commands = TideCommands(envs, slack, format)
-    private val threads = SlackThreads(envs, repo, slack, format) { it.run() }
+    private val commands = TideCommands(envs, slack, format, TideActions(envs, format))
+    private val threads = SlackThreads(envs, repo, slack, TideActions(envs, format)) { it.run() }
 
     private fun event(ns: String, type: String, message: String) = EnvEventPublished(EventRecord(id = 1, namespace = ns, type = type, message = message))
 

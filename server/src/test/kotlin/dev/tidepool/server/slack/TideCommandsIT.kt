@@ -22,7 +22,8 @@ import org.springframework.context.annotation.Import
 @Tag("integration")
 class TideCommandsIT @Autowired constructor(private val envs: EnvService, private val repo: EnvRepository, private val state: EnvState) {
     private val slack = FakeSlack(failPostsTo = setOf("GPRIVATE"))
-    private val commands = TideCommands(envs, slack, SlackFormat(Formats(), "https://tidepool.tide.acme.dev"))
+    private val format = SlackFormat(Formats(), "https://tidepool.tide.acme.dev")
+    private val commands = TideCommands(envs, slack, format, TideActions(envs, format))
     private fun caller(handle: String) = SlackCaller("U-$handle", handle, "$handle@acme.com", null)
 
     @Test
