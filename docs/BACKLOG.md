@@ -85,7 +85,7 @@ Actions CI, and locally only when Docker is available.
 - [x] G2. `/tide up`, `ls`, `status`, `urls` via the command parser → REST layer (2026-12-08)
 - [x] G3. Live thread message: one message updated with `chat.update` on each event (2026-12-08)
 - [x] G4. Buttons: Open, Extend 24h, Refresh, Delete (with confirm), Keep tonight, Recreate (2026-12-08)
-- [ ] G5. `#tidepool-status` notifier + per-service `notify.channel` + nightly summary
+- [x] G5. `#tidepool-status` notifier + per-service `notify.channel` + nightly summary (2026-12-08)
 - [ ] G6. Remaining commands: `refresh`, `extend`, `down`, `logs`, `keep`, `recreate`, `schedule`, `services`, `images`, `builds`; Slack user → Tidepool user by email
 
 ## H. Infra and packaging (written + validated, never applied by automation)

@@ -23,6 +23,8 @@ data class EnvRecord(
     val expiresAt: Instant,
     val slackChannel: String? = null,
     val slackThreadTs: String? = null,
+    /** The env's thread in `#tidepool-status`. */
+    val slackStatusTs: String? = null,
     val createdAt: Instant = Instant.now(),
     val updatedAt: Instant = Instant.now(),
     val deletedAt: Instant? = null,

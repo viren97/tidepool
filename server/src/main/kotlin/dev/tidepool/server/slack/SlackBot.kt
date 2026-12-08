@@ -7,6 +7,11 @@ import com.slack.api.socket_mode.SocketModeClient
 import dev.tidepool.server.envs.EnvService
 import dev.tidepool.server.envs.TidepoolProperties
 import dev.tidepool.server.store.EnvRepository
+import dev.tidepool.server.store.EventRepository
+import dev.tidepool.server.store.JobRepository
+import dev.tidepool.server.envs.EnvState
+import dev.tidepool.server.schedule.ScheduleProperties
+import dev.tidepool.core.resolve.TideFileSource
 import dev.tidepool.server.web.AuthProperties
 import dev.tidepool.server.web.Formats
 import org.slf4j.LoggerFactory
@@ -120,6 +125,14 @@ class SlackConfig(props: SlackProperties) {
         val actions = TideActions(envs, format)
         return SlackBot(props, SlackUsers(api, auth.allowedEmailDomains), TideCommands(envs, api, format, actions), actions, app)
     }
+
+    @Bean
+    @ConditionalOnExpression(SLACK_ON)
+    fun statusNotifier(
+        bot: SlackBot, props: SlackProperties, repo: EnvRepository, jobs: JobRepository, events: EventRepository, state: EnvState,
+        tideFiles: TideFileSource, schedules: ScheduleProperties, format: SlackFormat,
+    ) = StatusNotifier(BoltSlackApi(bot.app.client()), props.statusChannel, repo, jobs, events, state, tideFiles, schedules.toSettings(), format,
+        Executors.newVirtualThreadPerTaskExecutor())
 
     @Bean
     fun slackFormat(props: SlackProperties, fmt: Formats, tidepool: TidepoolProperties) =
