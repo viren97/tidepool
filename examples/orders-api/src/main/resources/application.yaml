@@ -1,0 +1,13 @@
+# DATABASE_URL, PGUSER, PGPASSWORD, KAFKA_BROKERS, REDIS_URL and PAYMENTS_URL come from Tidepool (tide.yaml env).
+spring:
+  application.name: orders-api
+  datasource:
+    url: jdbc:${DATABASE_URL:postgresql://localhost:5432/orders}
+    username: ${PGUSER:postgres}
+    password: ${PGPASSWORD:postgres}
+  data.redis.url: ${REDIS_URL:redis://localhost:6379}
+  kafka:
+    bootstrap-servers: ${KAFKA_BROKERS:localhost:9092}
+    consumer.auto-offset-reset: earliest
+payments.url: ${PAYMENTS_URL:http://localhost:8081}
+management.endpoints.web.exposure.include: health
