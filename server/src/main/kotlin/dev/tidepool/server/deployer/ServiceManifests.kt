@@ -24,7 +24,7 @@ object ServiceManifests {
     const val TAG_ANNOTATION = "tidepool.io/tag"
 
     /** What `{{ … }}` templates in [service]'s env can see, in this env. */
-    fun templateContext(service: ResolvedService, all: List<ResolvedService>, infra: InfraPlan, namespace: String, baseDomain: String) =
+    fun templateContext(service: ResolvedService, all: List<ResolvedService>, infra: InfraPlan, namespace: String, baseDomain: String, urlScheme: String = "https") =
         TemplateContext(
             namespace = namespace,
             baseDomain = baseDomain,
@@ -32,6 +32,7 @@ object ServiceManifests {
             kafka = infra.kafka != null,
             redis = infra.redis,
             services = all.associate { it.name to ServiceEndpoint(it.tide.port, it.tide.expose) },
+            urlScheme = urlScheme,
         )
 
     /**

@@ -42,6 +42,7 @@ class EnvDeployHandler(
     private val baseDomain: String,
     private val clock: Clock = Clock.systemUTC(),
     private val buildPollInterval: Duration = Duration.ofSeconds(15),
+    private val urlScheme: String = "https",
 ) : JobHandler {
     init {
         require(kind in setOf(JobKind.CREATE, JobKind.REFRESH, JobKind.RECREATE)) { "$kind is not a deploy job" }
@@ -166,7 +167,7 @@ class EnvDeployHandler(
                 state.setStatus(ns, status, p.step)
             }
         }
-        return services.filter { it.tide.expose && it.tide.port != null }.joinToString(" ") { RouteManifests.url(it.name, ns, baseDomain) }
+        return services.filter { it.tide.expose && it.tide.port != null }.joinToString(" ") { RouteManifests.url(it.name, ns, baseDomain, urlScheme) }
     }
 
     private fun ready(job: JobRecord, params: CreateEnvParams): String {

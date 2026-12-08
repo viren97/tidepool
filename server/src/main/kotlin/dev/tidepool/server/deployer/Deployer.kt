@@ -17,6 +17,7 @@ data class DeployerSettings(
     val postgres: PostgresSettings = PostgresSettings(),
     val traefikNamespace: String = NetworkPolicyManifests.DEFAULT_TRAEFIK_NAMESPACE,
     val readyTimeout: Duration = Duration.ofMinutes(5),
+    val urlScheme: String = "https",
 )
 
 /** Everything needed to deploy one env. [digests] maps service name to the `sha256:…` of its tag. */
@@ -127,7 +128,7 @@ class Deployer(
     }
 
     private fun render(svc: ResolvedService, request: DeployRequest): Map<String, String> {
-        val ctx = ServiceManifests.templateContext(svc, request.services, request.infra, request.meta.namespace, settings.baseDomain)
+        val ctx = ServiceManifests.templateContext(svc, request.services, request.infra, request.meta.namespace, settings.baseDomain, settings.urlScheme)
         val rendered = ValueTemplates.renderEnv(svc.tide.env, ctx)
         if (!rendered.ok) throw DeployException(svc.name, "tide.yaml of ${svc.name}: " + rendered.violations.joinToString("; "))
         return rendered.values

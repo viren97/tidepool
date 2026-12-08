@@ -1,0 +1,20 @@
+# `--spring.profiles.active=local` (scripts/local/server.sh, docs/local-dev.md): k3d + local registry + Postgres in
+# Docker, no AWS, GitHub or Slack. The credentials below only exist in the throwaway local Postgres container.
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5433/tidepool
+    username: tidepool
+    password: tidepool
+tidepool:
+  base-domain: tide.localhost
+  url-scheme: http
+  traefik-namespace: kube-system
+  auth:
+    mode: dev
+    # The smoke test (scripts/e2e/smoke.sh) names its user in X-Tidepool-User. Local only.
+    trust-user-header: true
+  local:
+    enabled: true
+    tide-dir: ../examples
+  slack:
+    ui-url: http://localhost:8080

@@ -27,6 +27,7 @@ class RouteManifestsTest {
         assertEquals("orders-api", path.backend.service.name)
         assertEquals(8080, path.backend.service.port.number)
         assertEquals("https://orders-api-orders-pr-42.tide.acme.dev", RouteManifests.url("orders-api", "orders-pr-42", "tide.acme.dev"))
+        assertEquals("http://web-demo.tide.localhost", RouteManifests.url("web", "demo", "tide.localhost", scheme = "http"))
     }
 
     @Test

@@ -109,3 +109,7 @@ Actions CI, and locally only when Docker is available.
 - [x] J1b. Retry a failed job from its failed step (API, UI button, Slack button) (2026-12-08)
 - [x] J2. End-to-end test plan + GitHub Actions job against a test EKS (manual trigger only) (2026-12-08)
 - [ ] J3. Docs: setup guide checked against the real code, troubleshooting section
+
+## L. Local development (not in MVP.md §11; added to test everything without AWS or GitHub)
+- [x] L1a. Local mode in the server: tide.yaml from folders, a Docker registry v2 in place of ECR, no GitHub builds, `http` env URLs (2026-12-08)
+- [ ] L1b. `scripts/local` (colima + k3d + registry + Postgres), smoke-test fixes, Kafka heap fix found by the first local run

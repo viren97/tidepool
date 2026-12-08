@@ -26,6 +26,8 @@ data class TemplateContext(
     val redis: Boolean = false,
     /** Every service in the env, by name. */
     val services: Map<String, ServiceEndpoint> = emptyMap(),
+    /** `https`, or `http` where nothing terminates TLS (the local k3d setup). */
+    val urlScheme: String = "https",
 )
 
 /** Outcome of [ValueTemplates.renderEnv]: rendered values when [violations] is empty. */
@@ -104,7 +106,7 @@ object ValueTemplates {
             "internalUrl" -> svc.port
                 ?.let { ok("http://$name.${ctx.namespace}.svc:$it") }
                 ?: fail("uses {{ $expr }} but service '$name' has no port")
-            else -> if (svc.exposed) ok("https://$name-${ctx.namespace}.${ctx.baseDomain}")
+            else -> if (svc.exposed) ok("${ctx.urlScheme}://$name-${ctx.namespace}.${ctx.baseDomain}")
                 else fail("uses {{ $expr }} but service '$name' is not exposed (expose: true)")
         }
     }
