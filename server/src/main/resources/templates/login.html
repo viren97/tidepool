@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Sign in')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: nav}"></header>
+<main class="narrow">
+  <h1>Sign in</h1>
+  <p class="muted" th:if="${param.logout}">You're signed out.</p>
+  <p class="error" th:if="${param.error}">Sign-in failed. Check that you use your work Slack account.</p>
+  <a th:if="${!devMode and slackReady}" class="button" th:href="@{/oauth2/authorization/slack}">Sign in with Slack</a>
+  <p th:if="${!devMode and !slackReady}" class="error">Slack sign-in isn't set up yet: add the Slack app's client id and secret (setup guide §6.4).</p>
+  <form th:if="${devMode}" th:action="@{/login}" method="post">
+    <p class="muted">Local dev login: pick a name, no password. Envs you create are owned by it.</p>
+    <label>Name <input name="username" placeholder="asha" required autofocus pattern="[a-z][a-z0-9-]{1,19}"></label>
+    <input type="hidden" name="password" value="dev">
+    <button type="submit" class="button">Sign in</button>
+  </form>
+</main>
+</body>
+</html>

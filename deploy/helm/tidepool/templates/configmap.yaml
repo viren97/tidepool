@@ -34,6 +34,11 @@ data:
         max-envs-per-user: {{ .Values.defaults.maxEnvsPerUser }}
         max-envs: {{ .Values.defaults.maxEnvs }}
       admins: {{ .Values.admins | toJson }}
+      auth:
+        mode: slack
+        slack-client-id: ${clientId:}
+        slack-client-secret: ${clientSecret:}
+        allowed-email-domains: {{ .Values.slack.allowedEmailDomains | toJson }}
       {{- with .Values.schedules }}
       schedules:
         {{- toYaml . | nindent 8 }}

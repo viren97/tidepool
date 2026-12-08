@@ -9,7 +9,9 @@ import dev.tidepool.server.envs.EnvService
 import dev.tidepool.server.envs.EnvView
 import dev.tidepool.server.envs.QueuedJob
 import dev.tidepool.server.envs.RefreshEnvRequest
+import dev.tidepool.server.web.TidepoolUser
 import org.springframework.http.HttpStatus
+import org.springframework.security.core.Authentication
 import org.springframework.http.ProblemDetail
 import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.ExceptionHandler
@@ -24,12 +26,13 @@ import org.springframework.web.bind.annotation.ResponseStatus
 import org.springframework.web.bind.annotation.RestController
 import org.springframework.web.bind.annotation.RestControllerAdvice
 
-/** Who is asking. Set by the Slack adapter (G) and the UI login (F1); until those land, callers send it. */
-const val USER_HEADER = "X-Tidepool-User"
 
 data class ExtendRequest(val ttl: String? = null)
 
 data class RecreateRequest(val latest: Boolean = false)
+
+/** The signed-in user's handle (env `owner`). */
+private fun Authentication.user() = TidepoolUser.of(this).handle
 
 /** `/api/v1/envs*` from MVP.md §8. Changes answer `202` with the queued job; progress comes from `GET` and events. */
 @RestController
@@ -38,12 +41,12 @@ class EnvController(private val envs: EnvService, private val bus: EnvEventBus) 
 
     @PostMapping
     @ResponseStatus(HttpStatus.ACCEPTED)
-    fun create(@RequestHeader(USER_HEADER) user: String, @RequestBody req: CreateEnvRequest): QueuedJob = envs.create(user, req)
+    fun create(auth: Authentication, @RequestBody req: CreateEnvRequest): QueuedJob = envs.create(auth.user(), req)
 
     /** `?owner=me` lists the caller's envs; `?owner=asha` someone else's; nothing lists all. */
     @GetMapping
-    fun list(@RequestHeader(USER_HEADER, required = false) user: String?, @RequestParam(required = false) owner: String?): List<EnvView> =
-        envs.list(if (owner == "me") user ?: throw EnvRequestException(EnvRequestException.Kind.BAD_REQUEST, "owner=me needs $USER_HEADER") else owner)
+    fun list(auth: Authentication, @RequestParam(required = false) owner: String?): List<EnvView> =
+        envs.list(if (owner == "me") auth.user() else owner)
 
     @GetMapping("/{ns}")
     fun get(@PathVariable ns: String): EnvView = envs.get(ns)
@@ -57,23 +60,23 @@ class EnvController(private val envs: EnvService, private val bus: EnvEventBus) 
 
     @PostMapping("/{ns}/refresh")
     @ResponseStatus(HttpStatus.ACCEPTED)
-    fun refresh(@RequestHeader(USER_HEADER) user: String, @PathVariable ns: String, @RequestBody(required = false) req: RefreshEnvRequest?): QueuedJob =
-        envs.refresh(user, ns, req ?: RefreshEnvRequest())
+    fun refresh(auth: Authentication, @PathVariable ns: String, @RequestBody(required = false) req: RefreshEnvRequest?): QueuedJob =
+        envs.refresh(auth.user(), ns, req ?: RefreshEnvRequest())
 
     /** Not in MVP.md §8's list; Slack's `recreate` and the UI's Recreate button need it. */
     @PostMapping("/{ns}/recreate")
     @ResponseStatus(HttpStatus.ACCEPTED)
-    fun recreate(@RequestHeader(USER_HEADER) user: String, @PathVariable ns: String, @RequestBody(required = false) req: RecreateRequest?): QueuedJob =
-        envs.recreate(user, ns, req?.latest ?: false)
+    fun recreate(auth: Authentication, @PathVariable ns: String, @RequestBody(required = false) req: RecreateRequest?): QueuedJob =
+        envs.recreate(auth.user(), ns, req?.latest ?: false)
 
     @PostMapping("/{ns}/extend")
     @ResponseStatus(HttpStatus.ACCEPTED)
-    fun extend(@RequestHeader(USER_HEADER) user: String, @PathVariable ns: String, @RequestBody req: ExtendRequest): QueuedJob =
-        envs.extend(user, ns, req.ttl)
+    fun extend(auth: Authentication, @PathVariable ns: String, @RequestBody req: ExtendRequest): QueuedJob =
+        envs.extend(auth.user(), ns, req.ttl)
 
     @DeleteMapping("/{ns}")
     @ResponseStatus(HttpStatus.ACCEPTED)
-    fun delete(@RequestHeader(USER_HEADER) user: String, @PathVariable ns: String): QueuedJob = envs.delete(user, ns)
+    fun delete(auth: Authentication, @PathVariable ns: String): QueuedJob = envs.delete(auth.user(), ns)
 }
 
 /** Refusals become RFC 9457 problem details whose `detail` is the user-facing message. */

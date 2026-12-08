@@ -18,6 +18,12 @@ dependencies {
     implementation(project(":core"))
     implementation(libs.spring.boot.starter.webmvc)
     implementation(libs.spring.boot.starter.actuator)
+    // UI (MVP.md §9): Thymeleaf + htmx (one JS file, served as a webjar), "Sign in with Slack".
+    implementation(libs.spring.boot.starter.thymeleaf)
+    implementation(libs.spring.boot.starter.security)
+    implementation(libs.spring.boot.starter.oauth2.client)
+    implementation(libs.webjars.locator)
+    runtimeOnly(libs.htmx)
     implementation(libs.kotlin.reflect)
     implementation(libs.jackson.module.kotlin)
     // Tidepool's own state (MVP.md §9): Postgres (RDS) + Flyway.
@@ -35,6 +41,7 @@ dependencies {
     implementation(libs.hub4j.github.api)
 
     testImplementation(libs.spring.boot.starter.test)
+    testImplementation(libs.spring.security.test)
     testImplementation(libs.fabric8.server.mock)
     // k3s for `integration` tests (versions from the Spring Boot BOM).
     testImplementation(libs.testcontainers.k3s)
